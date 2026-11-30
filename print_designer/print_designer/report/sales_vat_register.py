@@ -1,8 +1,15 @@
 """Shared filters and permission checks for the submitted sales VAT registers."""
 
+from datetime import date
+from typing import cast
+
 import frappe
 from frappe import _
 from frappe.utils import getdate
+
+from print_designer.print_designer.report.vat_report_columns import make_columns
+
+__all__ = ["get_register_rows", "make_columns"]
 
 
 def get_register_rows(doctype, filters, fields, *, due=False):
@@ -10,8 +17,8 @@ def get_register_rows(doctype, filters, fields, *, due=False):
     if not filters.company:
         return []
 
-    start = getdate(filters.from_date) if filters.from_date else None
-    end = getdate(filters.to_date) if filters.to_date else None
+    start = cast(date, getdate(filters.from_date)) if filters.from_date else None
+    end = cast(date, getdate(filters.to_date)) if filters.to_date else None
     if start and end and start > end:
         frappe.throw(_("From Date must be on or before To Date."))
 
@@ -24,34 +31,24 @@ def get_register_rows(doctype, filters, fields, *, due=False):
     if not invoices:
         return []
 
-    ledger_filters = {"sales_invoice": ["in", invoices]}
+    ledger_filters: dict = {"sales_invoice": ["in", invoices]}
     if due:
         ledger_filters["vat_type"] = "VAT Due"
         if filters.payment_entry_reference:
             ledger_filters["payment_entry_reference"] = filters.payment_entry_reference
-    rows = frappe.get_list(
-        doctype, filters=ledger_filters, fields=fields, limit_page_length=0
-    )
+    rows = frappe.get_list(doctype, filters=ledger_filters, fields=fields, limit_page_length=0)
 
     result = []
     for row in rows:
-        date = row.posting_date
+        row_date = row.posting_date
         if due:
-            date = row.tax_invoice_date or row.vat_conversion_date or date
+            row_date = row.tax_invoice_date or row.vat_conversion_date or row_date
         if start or end:
-            if not date:
+            if not row_date:
                 continue
-            date = getdate(date)
-            if (start and date < start) or (end and date > end):
+            row_date = cast(date, getdate(row_date))
+            if (start and row_date < start) or (end and row_date > end):
                 continue
-        row.report_date = date
+        row.report_date = row_date
         result.append(row)
     return sorted(result, key=lambda row: (str(row.report_date or ""), row.name))
-
-
-def make_columns(definitions):
-    return [
-        {"fieldname": field, "label": _(label), "fieldtype": fieldtype,
-         "options": options, "width": width}
-        for field, label, fieldtype, options, width in definitions
-    ]

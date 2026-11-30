@@ -300,7 +300,7 @@
    "read_only": 1
   }
  ],
- "default_print_format": "Thai Input VAT Report",
+ "default_print_format": "Thai Purchase VAT",
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "is_submittable": 0,

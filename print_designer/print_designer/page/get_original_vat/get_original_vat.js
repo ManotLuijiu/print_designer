@@ -201,7 +201,8 @@ function toggle_reconciled($wrapper, names, undo) {
         args: { names: names },
         callback: function (r) {
             if (r.message) {
-                var ok = r.message.filter(function (x) { return x.success; }).length;
+                // Only a row that the ledger really holds counts as reconciled.
+                var ok = r.message.filter(function (x) { return x.success && x.tpv_name; }).length;
                 frappe.msgprint({ title: __("Done"), message: __("{0} of {1} marked as reconciled", [ok, names.length]) });
             }
             load_and_render($wrapper);

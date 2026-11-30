@@ -513,6 +513,10 @@ jinja = {
         "print_designer.custom.withholding_tax.get_suggested_wht_rate",
         # Thai WHT Override and Debug methods
         "print_designer.regional.purchase_order_wht_override.get_thai_wht_calculation_debug_info",
+        # Thai purchase VAT book (input VAT report)
+        "print_designer.custom.purchase_vat_print.get_purchase_vat_print_data",
+        # Thai sales tax report (PP30)
+        "print_designer.custom.sales_vat_print.get_sales_vat_print_data",
         # Thai Billing amount conversion moved to thai_business_suite
     ]
 }
@@ -605,6 +609,10 @@ after_migrate = [
     # Address field label overrides (re-applied on every migrate to keep
     # them in sync with the install_address_fields function; idempotent)
     "print_designer.commands.install_address_fields.install_address_fields",
+    # Put the ownership of the DocTypes of the tax back after the model
+    # synchronisation (Thai Business Suite still ships a copy of the intake
+    # of the tax invoice, and the app that is imported last owns the DocType)
+    "print_designer.custom.doctype_ownership.put_the_ownership_of_the_tax_back_after_migrate",
     # CRITICAL: Install core Print Designer custom fields first (fixes print_designer_template_app missing error)
     "print_designer.api.print_settings_api.ensure_custom_fields",
     "print_designer.custom.print_format_profile.install_profile_fields",  # Install Print Format transaction profile fields (direction/type)

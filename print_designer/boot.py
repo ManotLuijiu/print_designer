@@ -73,7 +73,8 @@ def boot_session(bootinfo):
 
     # Custom modules availability (enabled)
     bootinfo.thai_tax_features = {
-        "input_vat_report": frappe.db.exists("Report", "Thai Input VAT Report"),
+        "input_vat_report": frappe.db.exists("Report", "Input VAT Register"),
+        "input_vat_undue_report": frappe.db.exists("Report", "Input VAT Undue Register"),
         "wht_certificates": True,
         "retention_management": True,
     }

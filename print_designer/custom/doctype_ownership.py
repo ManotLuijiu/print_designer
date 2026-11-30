@@ -38,6 +38,27 @@ OWNER = "Print Designer"
 #: Thailand before the relocation.
 RELOCATABLE_OWNERS = ("Thai Tax", "Thai Business Suite")
 
+#: The DocTypes of the tax of Thailand, of the VAT and of the withholding tax
+#: that Print Designer owns.  Thai Business Suite still carries a copy of the
+#: intake of the tax invoice, so a migration of that app can hand the DocType
+#: back to it.
+THE_DOCTYPES_OF_THE_TAX = (
+    # the tax of Thailand
+    "Thai Tax Settings",
+    "Thai WHT Rate Setting",
+    "Thai Tax Invoice Intake",
+    # the withholding tax of Thailand
+    "Withholding Tax Certificate",
+    "Withholding Tax Item",
+    "Receive WHT Register",
+    # the VAT of Thailand
+    "VAT Offset Entry",
+    "Thai Sales VAT",
+    "VAT Type",
+    "Thai VAT Recognition",
+    "Thai VAT Recognition Item",
+)
+
 
 def the_owner_of(doctype: str) -> str | None:
     """The module that owns the DocType.
@@ -94,3 +115,48 @@ def take_the_ownership_back(doctype: str) -> str:
     after = the_owner_of(doctype)
 
     return f"  {doctype}: owner {before} -> {after}"
+
+
+def put_the_ownership_of_the_tax_back() -> list[str]:
+    """Put the ownership of the DocTypes of the tax back to Print Designer.
+
+    The model synchronisation imports the metadata of every app, and the app
+    that is imported last owns the DocType.  Thai Business Suite still
+    carries a copy of the intake of the tax invoice, so a migration can hand
+    that DocType back to it.  A patch runs once, so the repair has to run on
+    every migration.
+
+    A DocType that the site does not carry is skipped: the repair must never
+    create a DocType that the site does not have.
+
+    Returns:
+            The messages of the step, for the log of the migration.
+    """
+    messages = []
+
+    for doctype in THE_DOCTYPES_OF_THE_TAX:
+        if not frappe.db.exists("DocType", doctype):
+            continue
+        messages.append(take_the_ownership_back(doctype))
+
+    return messages
+
+
+def put_the_ownership_of_the_tax_back_after_migrate() -> None:
+    """The step of the migration that keeps the ownership of the tax.
+
+    The step runs after the model synchronisation of every migration.  A
+    failure of the repair must not stop the migration, so the error is
+    written to the log of the errors and the migration carries on.
+
+    Returns:
+            Nothing.
+    """
+    try:
+        for message in put_the_ownership_of_the_tax_back():
+            print(message)
+    except Exception:
+        frappe.log_error(
+            "The ownership of the DocTypes of the tax could not be put back",
+            frappe.get_traceback(),
+        )
