@@ -114,6 +114,14 @@ def purchase_vat_dates_of_the_purchase_invoice(purchase_invoice, fallback_date=N
     The fallback date is used when the purchase invoice carries no date at
     all.  The month and the year are empty when no date can be found.
     """
+    if not purchase_invoice:
+        moment = _as_date(fallback_date)
+        return {
+            "bill_date": None,
+            "posting_date": None,
+            "vat_month": str(moment.month) if moment else None,
+            "vat_year": str(moment.year) if moment else None,
+        }
     dates = cast(
         dict,
         frappe.db.get_value(
