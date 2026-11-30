@@ -101,6 +101,40 @@ def _as_date(value):
     return cast(date, getdate(cast(str, value)))
 
 
+def purchase_vat_dates_of_the_purchase_invoice(purchase_invoice, fallback_date=None):
+    """The dates of a purchase invoice that the ledger of the purchase VAT uses.
+
+    The ledger of the purchase VAT fetches the date of the bill and the
+    posting date from the purchase invoice, and the register of the purchase
+    VAT selects the rows of a month by the date of the bill.  The statutory
+    period of a row therefore follows the same date, so that the book of the
+    purchase VAT never carries a row of one month under the label of another
+    month.
+
+    The fallback date is used when the purchase invoice carries no date at
+    all.  The month and the year are empty when no date can be found.
+    """
+    dates = cast(
+        dict,
+        frappe.db.get_value(
+            "Purchase Invoice",
+            purchase_invoice,
+            ["bill_date", "posting_date"],
+            as_dict=True,
+        )
+        or {},
+    )
+    bill_date = dates.get("bill_date")
+    posting_date = dates.get("posting_date")
+    moment = _as_date(bill_date) or _as_date(posting_date) or _as_date(fallback_date)
+    return {
+        "bill_date": bill_date,
+        "posting_date": posting_date,
+        "vat_month": str(moment.month) if moment else None,
+        "vat_year": str(moment.year) if moment else None,
+    }
+
+
 # =============================================================================
 # CREATE VAT RECORDS — on PI submit
 # =============================================================================
@@ -431,7 +465,10 @@ def mark_original_received(input_vat_undue_name):
     thai_vat.set("supplier", undue.get("supplier"))
     thai_vat.set("supplier_name", undue.get("supplier_name"))
     thai_vat.set("posting_date", undue.get("posting_date"))
-    thai_vat.set("bill_date", undue.get("tax_invoice_date") or undue.get("posting_date"))
+    # The ledger fetches the date of the bill from the purchase invoice, so
+    # the row carries the date of the invoice and not the date of the copy.
+    invoice_dates = purchase_vat_dates_of_the_purchase_invoice(purchase_invoice)
+    thai_vat.set("bill_date", invoice_dates.get("bill_date"))
     thai_vat.set(
         "tax_invoice_number",
         undue.get("tax_invoice_number") or undue.get("bill_no") or "",
@@ -445,11 +482,16 @@ def mark_original_received(input_vat_undue_name):
     thai_vat.set("vat_amount", flt(cast(float, undue.get("vat_amount"))))
     thai_vat.set("total_amount", flt(cast(float, undue.get("total_amount"))))
 
-    # VAT period from posting date
-    period = _as_date(undue.get("posting_date"))
-    if period:
-        thai_vat.set("vat_month", str(period.month))
-        thai_vat.set("vat_year", str(period.year))
+    # The statutory period of the row follows the date of the bill, because
+    # the register of the purchase VAT selects the rows of a month by that
+    # date and the book of the purchase VAT prints it.  A period that
+    # followed another date would put a row of one month into a book that is
+    # labelled with another month.
+    vat_month = invoice_dates.get("vat_month")
+    vat_year = invoice_dates.get("vat_year")
+    if vat_month and vat_year:
+        thai_vat.set("vat_month", vat_month)
+        thai_vat.set("vat_year", vat_year)
 
     thai_vat.set("vat_type", vat_type)
     thai_vat.set("workflow_state", "Draft")

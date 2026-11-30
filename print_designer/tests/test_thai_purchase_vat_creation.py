@@ -96,6 +96,35 @@ class TestThaiPurchaseVatCreation(InputVatTestBase):
         self.assertEqual(DRAFT_STATE, self._stored_state(name))
         self.assertEqual(invoice.name, name.split("-", 2)[-1])
 
+    def test_the_period_of_the_row_follows_the_date_of_the_bill(self):
+        """The statutory month of the row must follow the date that the book prints.
+
+        The register of the purchase VAT selects the rows of a month by the
+        date of the bill, and the book of the purchase VAT prints that date.
+        A period that follows another date would put a row of one month into
+        a book that is labelled with another month.
+        """
+        supplier = self._make_supplier()
+        invoice = self._make_purchase_invoice(supplier, "TPV-BILL-PERIOD")
+        # the bill of the purchase invoice carries a date of the month before
+        # the date of its posting
+        invoice.db_set("bill_date", "2026-10-28")
+
+        undue = self._make_input_vat_undue(invoice, supplier, status="Pending")
+
+        result = cast(dict, mark_original_received(undue.name))
+        name = cast(str, result.get("thai_purchase_vat"))
+
+        row = cast(
+            dict,
+            frappe.db.get_value(
+                "Thai Purchase VAT", name, ["bill_date", "vat_month", "vat_year"], as_dict=True
+            ),
+        )
+        self.assertEqual(str(row.get("vat_month")), "10")
+        self.assertEqual(str(row.get("vat_year")), "2026")
+        self.assertEqual(str(row.get("bill_date")), "2026-10-28")
+
     def test_the_state_of_a_new_row_is_a_state_of_the_workflow(self):
         """The draft state is one of the states of the doctype."""
         states = self._valid_states()

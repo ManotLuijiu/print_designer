@@ -6,7 +6,6 @@ Server-side event handlers for Payment Entry DocType to automatically create
 Withholding Tax Certificates and handle Thai tax compliance workflows.
 """
 
-from datetime import date
 from typing import Any, cast
 
 import frappe
@@ -28,6 +27,7 @@ from print_designer.custom.service_receipt_vat import (
     record_service_receipt_vat,
     reverse_service_receipt_vat,
 )
+from print_designer.regional.thai_purchase_vat import purchase_vat_dates_of_the_purchase_invoice
 
 
 def after_insert(doc: Any, method: Any):
@@ -159,7 +159,6 @@ def _create_thai_purchase_vat_from_pe_simple(doc: Any):
 
     try:
         from frappe import _
-        from frappe.utils import getdate
 
         thai_vat = cast(Any, frappe.new_doc("Thai Purchase VAT"))
 
@@ -185,7 +184,14 @@ def _create_thai_purchase_vat_from_pe_simple(doc: Any):
             thai_vat.supplier_branch = getattr(supplier_doc, "pd_custom_branch_code", "") or "00000"
 
         thai_vat.posting_date = doc.posting_date
-        thai_vat.bill_date = doc.posting_date
+        # The ledger of the purchase VAT fetches the date of the bill from the
+        # purchase invoice, and the register of the purchase VAT selects the
+        # rows of a month by that date, so the period of the row follows the
+        # same date.
+        invoice_dates = purchase_vat_dates_of_the_purchase_invoice(
+            purchase_invoice, doc.posting_date
+        )
+        thai_vat.bill_date = invoice_dates.get("bill_date") or doc.posting_date
 
         # Tax Invoice details
         thai_vat.bill_no = getattr(doc, "pd_custom_tax_invoice_number", "") or doc.name
@@ -199,10 +205,9 @@ def _create_thai_purchase_vat_from_pe_simple(doc: Any):
         # Payment Entry link
         thai_vat.payment_entry = doc.name
 
-        # VAT period from posting date
-        posting_date = cast(date, getdate(doc.posting_date))
-        thai_vat.vat_month = str(posting_date.month)
-        thai_vat.vat_year = str(posting_date.year)
+        # VAT period from the date of the bill
+        thai_vat.vat_month = invoice_dates.get("vat_month")
+        thai_vat.vat_year = invoice_dates.get("vat_year")
 
         # Amounts - calculate VAT from tax base
         tax_base = flt(getattr(doc, "pd_custom_tax_base_amount", 0))
