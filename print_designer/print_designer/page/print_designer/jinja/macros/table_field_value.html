@@ -1,0 +1,8 @@
+{% macro table_field_value(row, fieldname) -%}
+	{%- if fieldname == "rate" and row.doctype == "Sales Invoice Item" and row.get("rate") is not none
+		and milestone_contract_rates is defined and row.name in milestone_contract_rates -%}
+		{{ frappe.format(milestone_contract_rates[row.name], row.meta.get_field("rate"), doc=doc) }}
+	{%- else -%}
+		{{ row.get_formatted(fieldname) }}
+	{%- endif -%}
+{%- endmacro %}

@@ -78,9 +78,7 @@ def create_the_original_vat_row(doc, vat_type=None):
 
     _create_thai_purchase_vat(doc, vat_type=vat_type)
 
-    return frappe.db.get_value(
-        "Thai Purchase VAT", {"purchase_invoice": doc.name}, "name"
-    )
+    return frappe.db.get_value("Thai Purchase VAT", {"purchase_invoice": doc.name}, "name")
 
 
 def _purchase_invoice_company(purchase_invoice):

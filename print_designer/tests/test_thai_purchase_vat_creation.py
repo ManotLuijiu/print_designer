@@ -172,7 +172,8 @@ class TestThaiPurchaseVatCreation(InputVatTestBase):
 
         _create_thai_purchase_vat(invoice, vat_type="General")
         name = cast(
-            str, frappe.db.get_value("Thai Purchase VAT", {"purchase_invoice": invoice.name}, "name")
+            str,
+            frappe.db.get_value("Thai Purchase VAT", {"purchase_invoice": invoice.name}, "name"),
         )
         self.assertTrue(name, "the writer created no row of the ledger")
         written = cast(dict, frappe.get_doc("Thai Purchase VAT", name).get_valid_dict())

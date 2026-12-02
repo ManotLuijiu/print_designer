@@ -51,9 +51,7 @@ class TestTheOriginalVatPage(InputVatTestBase):
 
     def _the_row_of_the_ledger(self, invoice):
         """The row of the ledger of the original invoices of an invoice."""
-        name = frappe.db.get_value(
-            "Thai Purchase VAT", {"purchase_invoice": invoice.name}, "name"
-        )
+        name = frappe.db.get_value("Thai Purchase VAT", {"purchase_invoice": invoice.name}, "name")
         return cast(str, name) if name else None
 
     def test_the_cancellation_cancels_the_row_of_the_copy_invoices(self):
@@ -153,7 +151,9 @@ class TestTheOriginalVatPage(InputVatTestBase):
         invoice = self._make_purchase_invoice(supplier, "OVP-BILL-CUSTOMS")
         # The field of the customs is read only, so the test writes it in the
         # database; the savepoint of the test undoes the write.
-        frappe.db.set_value("Purchase Invoice", cast(str, invoice.name), "tbs_import_vat_amount", 107)
+        frappe.db.set_value(
+            "Purchase Invoice", cast(str, invoice.name), "tbs_import_vat_amount", 107
+        )
 
         results = cast(list, toggle_reconciled([invoice.name]))
 

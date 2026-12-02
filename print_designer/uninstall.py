@@ -144,6 +144,7 @@ def delete_all_print_designer_custom_fields():
 		print_designer_sales_invoice_item_fields = [
 			# Percent column of the milestone Sales Invoice Item
 			"pd_custom_invoice_portion",
+			"pd_custom_milestone_contract_rate_billing",
 		]
 		# Purchase Order fields SPECIFICALLY created by print_designer install_purchase_order_fields.py
 		print_designer_purchase_order_fields = [

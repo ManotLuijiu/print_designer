@@ -9,6 +9,7 @@ from frappe.utils.error import log_error
 from frappe.utils.jinja_globals import is_rtl
 from frappe.utils.pdf import pdf_body_html as fw_pdf_body_html
 
+from print_designer.utils.milestone_print_rates import get_milestone_contract_rates
 from print_designer.utils.number_to_words_fields import (
     apply_number_to_words_pairs,
     get_number_to_words_pairs,
@@ -230,6 +231,7 @@ def pdf_body_html(print_format, jenv, args, template):
                 "pdf_generator": frappe.form_dict.get("pdf_generator", "chrome"),
                 "effective_lang": effective_lang,
                 "is_thai": is_thai_language(effective_lang),
+                "milestone_contract_rates": get_milestone_contract_rates(args.get("doc")),
             }
         )
 

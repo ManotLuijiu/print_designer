@@ -15,18 +15,13 @@ plan, and the two are independent.
 The Sales Order stays the contractual commitment. It keeps the full contract
 quantity and amount and carries no ledger impact of its own. A milestone is a
 part of the contract that is billed, not a part of the service that is
-delivered, so the invoice line keeps the contract quantity and scales the
-rate:
+delivered. The invoice line keeps the contract quantity and rate:
 
         contract  40 @ 7,500.00 = 300,000.00
-        milestone  40 @ 1,500.00 =  60,000.00   (20% of the contract)
+        milestone 40 × 7,500.00 × 20% = 60,000.00
 
-The portion of the milestone is written into the ``%`` column of the Sales
-Invoice Item, so the invoice shows what part of the contract it bills.
-
-The amount is never set by hand - it falls out of ``qty * rate`` exactly as
-ERPNext expects, which keeps the tax base, the totals and the Sales Order's
-``billed_amt`` / ``per_billed`` roll-up correct without any override.
+The Sales Invoice Item stores the portion separately. Print Designer applies
+it to the line amount before ERPNext calculates taxes and invoice totals.
 """
 
 import contextlib
@@ -37,6 +32,10 @@ from erpnext.selling.doctype.sales_order.sales_order import make_sales_invoice
 from frappe import _
 from frappe.utils import add_days, cint, flt, getdate, now_datetime
 
+from print_designer.commands.install_milestone_invoice_item_fields import (
+    CONTRACT_RATE_BILLING_FIELD,
+    FIELDNAME as MILESTONE_PORTION_FIELD,
+)
 from print_designer.utils.db import set_values
 from print_designer.utils.flags import is_truthy
 
@@ -54,10 +53,6 @@ SOURCE_MANUAL = "Manual"
 # the milestone invoice generation of this Sales Order". It lives on
 # ``frappe.local``, so it is per request and cannot be set by a client.
 DRAFT_GENERATION_CONTEXT = "pd_milestone_draft_generation"
-
-# The custom field on the Sales Invoice Item that carries the part of the
-# contract a line bills. It is the "%" column of the invoice.
-MILESTONE_PORTION_FIELD = "pd_custom_invoice_portion"
 
 # How close two numbers have to be to count as the same number.
 QTY_TOLERANCE = 1e-6
@@ -779,12 +774,8 @@ def _invoice_lines_problem(doc, row, invoice_name, portion):
     changed portion, a changed quantity or a changed amount of the Sales
     Order shows up here.
 
-    The rate is deliberately not compared.  ERPNext works the rate of an
-    invoice out again from the price list, the pricing rules and the margin
-    of the line, so a generated invoice may legitimately carry a different
-    rate than the Sales Order.  Comparing it would block the submission of
-    the order for a difference that is normal in ERPNext.  The amount is
-    compared instead, but only within a tolerance.
+    New milestone lines must also match the contract rate. Older lines
+    used a prorated rate and are checked with their original arithmetic.
 
     The portion is only compared when the invoice carries it.  The percent
     column is a custom field, so a site that does not have it cannot say
@@ -872,7 +863,15 @@ def _invoice_amount_problem(invoice_name, item, so_item, portion):
     if billed_portion and abs(billed_portion - portion) > QTY_TOLERANCE:
         return _("the linked invoice {0} bills another part of the contract").format(invoice_name)
 
-    expected = _milestone_amount(so_item, portion)
+    if cint(item.get(CONTRACT_RATE_BILLING_FIELD)):
+        if abs(flt(item.rate) - flt(so_item.rate)) > QTY_TOLERANCE:
+            return _("the linked invoice {0} uses a different contract rate").format(invoice_name)
+        expected = _milestone_amount(so_item, portion)
+    else:
+        expected = flt(
+            _milestone_rate(so_item, portion) * flt(so_item.qty),
+            _precision(so_item, "amount"),
+        )
 
     if abs(flt(item.amount) - expected) > _amount_tolerance(expected):
         return _("the linked invoice {0} does not bill the milestone amount").format(invoice_name)
@@ -910,6 +909,7 @@ def _invoice_item_fields():
     fields = [
         "so_detail",
         "qty",
+        "rate",
         "amount",
         "item_code",
         "uom",
@@ -917,8 +917,10 @@ def _invoice_item_fields():
         "project",
     ]
 
-    if frappe.get_meta("Sales Invoice Item").has_field(MILESTONE_PORTION_FIELD):
-        fields.append(MILESTONE_PORTION_FIELD)
+    meta = frappe.get_meta("Sales Invoice Item")
+    fields.extend(
+        field for field in (MILESTONE_PORTION_FIELD, CONTRACT_RATE_BILLING_FIELD) if meta.has_field(field)
+    )
 
     return fields
 
@@ -993,6 +995,9 @@ def _may_create_sales_invoice() -> bool:
 
 def _build_milestone_invoice(so, row):
     """Build a draft Sales Invoice for a single milestone of the Sales Order."""
+    if not frappe.get_meta("Sales Invoice Item").has_field(CONTRACT_RATE_BILLING_FIELD):
+        frappe.throw(_("Run the Print Designer migration before generating milestone invoices."))
+
     portion = flt(row.invoice_portion)
 
     # Re-use ERPNext's own mapper so the invoice keeps the address, the tax
@@ -1034,10 +1039,6 @@ def _build_milestone_invoice(so, row):
         so_item = so_items.get(item.so_detail)
         if not so_item:
             continue
-        # A milestone bills a part of the contract, it does not deliver a part
-        # of the quantity. The service quantity stays whole and the rate is
-        # scaled instead, so the amount of the line is the milestone amount
-        # while ERPNext's own arithmetic (qty * rate) stays untouched.
         line = _milestone_line(so_item, portion)
 
         item.qty = line["qty"]
@@ -1051,15 +1052,14 @@ def _build_milestone_invoice(so, row):
         # ::calculate_margin). The mapper copies margin_type,
         # margin_rate_or_amount and pricing_rules from the Sales Order line, so
         # without this the margin of that line is applied a second time on top
-        # of the milestone rate and the line no longer bills the milestone
-        # amount. The milestone rate is derived from the contract, not priced,
-        # so those inputs are cleared.
+        # of the agreed rate. Keep the original price without repricing it.
         item.margin_type = None
         item.margin_rate_or_amount = 0
         item.pricing_rules = None
 
         # the part of the contract this line bills - the percent column
         item.set(MILESTONE_PORTION_FIELD, line["portion"])
+        item.set(CONTRACT_RATE_BILLING_FIELD, 1)
         item.description = _build_item_description(so_item, row, portion)
 
     # the flat charges and the fixed discount of the contract belong to the
@@ -1212,12 +1212,7 @@ def _allocate_fixed_amounts(invoice, so, row):
 
 
 def _milestone_rate(so_item, portion):
-    """The rate that turns the contract quantity into the milestone amount.
-
-    ERPNext always works the amount of a line out as ``qty * rate``, so the
-    milestone amount can only be reached by scaling the rate. The quantity
-    stays the contract quantity - a service is not delivered in parts.
-    """
+    """The effective rate stored by older milestone invoices."""
     rate = flt(so_item.rate)
 
     if not portion:
@@ -1229,7 +1224,7 @@ def _milestone_rate(so_item, portion):
 def _milestone_amount(so_item, portion):
     """The amount one line of the Sales Order bills in this milestone."""
     return flt(
-        _milestone_rate(so_item, portion) * flt(so_item.qty),
+        flt(so_item.qty) * flt(so_item.rate) * flt(portion) / 100,
         _precision(so_item, "amount"),
     )
 
@@ -1237,13 +1232,11 @@ def _milestone_amount(so_item, portion):
 def _milestone_line(so_item, portion):
     """The values of the invoice line that bills this milestone.
 
-    The quantity of the contract stays whole - a milestone bills a part of the
-    contract, it does not deliver a part of the service. The rate carries the
-    part, so the amount of the line is the milestone amount.
+    The quantity and rate come from the contract. The portion determines the amount.
     """
     return {
         "qty": flt(so_item.qty),
-        "rate": _milestone_rate(so_item, portion),
+        "rate": flt(so_item.rate),
         "amount": _milestone_amount(so_item, portion),
         "portion": flt(portion),
     }
@@ -1278,7 +1271,6 @@ def _build_item_description(so_item, row, portion):
     the description spells out where both numbers came from.
     """
     contract_amount = flt(so_item.amount)
-    milestone_rate = _milestone_rate(so_item, portion)
     milestone_amount = _milestone_amount(so_item, portion)
 
     lines = [
@@ -1286,8 +1278,8 @@ def _build_item_description(so_item, row, portion):
         _("Contract: {0} @ {1} = {2}").format(
             _flt(so_item.qty), _flt(so_item.rate), _flt(contract_amount)
         ),
-        _("This milestone: {0} @ {1} = {2}").format(
-            _flt(so_item.qty), _flt(milestone_rate), _flt(milestone_amount)
+        _("This milestone: {0} × {1} × {2}% = {3}").format(
+            _flt(so_item.qty), _flt(so_item.rate), _flt(portion), _flt(milestone_amount)
         ),
     ]
     if so_item.description:

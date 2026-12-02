@@ -469,18 +469,21 @@ place. Add row and the copy feedback stay available, the legacy
 and the separate Add Milestone toolbar button is gone. Keep this feature in
 Print Designer.
 
-A milestone bills a part of the contract, it does not deliver a part of the
-service. The invoice line therefore keeps the contract quantity and scales the
-rate by the portion (`rate = so_item.rate * invoice_portion / 100`), because
-ERPNext works the line amount out as `qty * rate` and the status updater bills
-the line amount against the order. The portion is stored in
-`pd_custom_invoice_portion`, the `%` column of the Sales Invoice Item right
-after the Amount column, installed by
-`print_designer/commands/install_milestone_invoice_item_fields.py`. The
-submission guard compares quantity, portion and amount, never the rate.
+A milestone invoice keeps the Sales Order quantity and unit rate. The
+`pd_custom_invoice_portion` field is the `%` column immediately after Rate.
+The Sales Invoice controller extension and Desk calculator apply
+`qty * rate * portion / 100` to the invoice line before taxes and totals.
+For example, 40 × ฿7,500 × 30% bills ฿90,000. The Sales Order's billed amount
+and the ledger use the resulting invoice amounts. The submission guard
+checks the contract rate for new milestone rows.
+
+The installer adds an internal `pd_custom_milestone_contract_rate_billing`
+flag to mark the new calculation. Older invoices already store a prorated
+rate. Preserve their original calculation unless their rate fields and flag
+are corrected together after checking that their amounts stay the same.
 
 The generated milestone line clears `margin_type`, `margin_rate_or_amount` and
-`pricing_rules`: the milestone rate is derived from the contract, so ERPNext
+`pricing_rules`: the unit rate comes from the contract, so ERPNext
 must not price it a second time (`Sales Invoice` has no `ignore_pricing_rule`
 field). The generation takes a row lock on the Sales Order and re-reads the
 milestone rows under that lock, so two requests at the same time cannot both

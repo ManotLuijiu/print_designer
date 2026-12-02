@@ -59,12 +59,12 @@ class TestMilestoneArithmetic(unittest.TestCase):
 			self.assertEqual(ms._milestone_line(so_item, portion)["qty"], 40)
 
 	def test_milestone_line_multiplies_out(self):
-		"""The whole point - the invoice line adds up without any override."""
 		so_item = frappe._dict(qty=40, rate=7500, amount=300000)
 
 		line = ms._milestone_line(so_item, 20)
 
-		self.assertEqual(line["qty"] * line["rate"], 60000.0)
+		self.assertEqual(line["rate"], 7500.0)
+		self.assertEqual(line["qty"] * line["rate"] * line["portion"] / 100, 60000.0)
 		self.assertEqual(line["amount"], 60000.0)
 		self.assertEqual(line["portion"], 20.0)
 
@@ -77,7 +77,7 @@ class TestMilestoneArithmetic(unittest.TestCase):
 		self.assertIn("Upfront", description)
 		self.assertIn("40", description)
 		self.assertIn("7,500.00", description)
-		self.assertIn("1,500.00", description)
+		self.assertIn("40.00 × 7,500.00 × 20.00%", description)
 		self.assertIn("300,000.00", description)
 		self.assertIn("60,000.00", description)
 		self.assertIn("Software build", description)

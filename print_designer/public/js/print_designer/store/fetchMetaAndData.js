@@ -252,7 +252,14 @@ export const fetchDoc = async () => {
 	const MainStore = useMainStore();
 	const { doctype, currentDoc, previewLanguage } = MainStore;
 	if (!currentDoc || !(await frappe.db.exists(doctype, currentDoc))) return;
-	const doc = await frappe.db.get_doc(doctype, currentDoc);
+	const doc =
+		doctype === "Sales Invoice"
+			? await frappe.xcall(
+					"print_designer.print_designer.page.print_designer.print_designer.get_sales_invoice_preview_document",
+					{ docname: currentDoc },
+					"GET",
+				)
+			: await frappe.db.get_doc(doctype, currentDoc);
 	Object.keys(doc).forEach((element) => {
 		if (
 			!MainStore.metaFields.find((o) => o.fieldname == element) &&

@@ -61,7 +61,8 @@ class TestInputVatRegisterRuntime(InputVatTestBase):
         invoice = self._make_purchase_invoice(supplier, "TPV-BILL-REGISTER")
         _create_thai_purchase_vat(invoice, vat_type="General")
         live_name = cast(
-            str, frappe.db.get_value("Thai Purchase VAT", {"purchase_invoice": invoice.name}, "name")
+            str,
+            frappe.db.get_value("Thai Purchase VAT", {"purchase_invoice": invoice.name}, "name"),
         )
         self.assertTrue(live_name, "the writer created no row of the ledger")
 

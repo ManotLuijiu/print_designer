@@ -24,6 +24,7 @@ from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.utils import cint
 
 FIELDNAME = "pd_custom_invoice_portion"
+CONTRACT_RATE_BILLING_FIELD = "pd_custom_milestone_contract_rate_billing"
 DOCTYPE = "Sales Invoice Item"
 ANCHOR = "rate"
 
@@ -43,7 +44,16 @@ def get_milestone_invoice_item_fields():
                 "hidden": 0,
                 "default": None,
                 "description": "The part of the Sales Order this line bills, in percent.",
-            }
+            },
+            {
+                "fieldname": CONTRACT_RATE_BILLING_FIELD,
+                "fieldtype": "Check",
+                "label": "Milestone Uses Contract Rate",
+                "insert_after": FIELDNAME,
+                "hidden": 1,
+                "read_only": 1,
+                "default": "0",
+            },
         ]
     }
 
@@ -102,7 +112,15 @@ def install_milestone_invoice_item_fields():
 
 
 def uninstall_milestone_invoice_item_fields():
-    """Remove the percent column again."""
+    """Remove the milestone billing fields."""
+    name = frappe.db.get_value(
+        "Custom Field",
+        {"dt": DOCTYPE, "fieldname": CONTRACT_RATE_BILLING_FIELD},
+        "name",
+    )
+    if isinstance(name, str) and name:
+        frappe.delete_doc("Custom Field", name, force=True)
+
     name = frappe.db.get_value(
         "Custom Field",
         {"dt": DOCTYPE, "fieldname": FIELDNAME},

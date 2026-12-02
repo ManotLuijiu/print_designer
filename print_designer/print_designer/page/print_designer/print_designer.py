@@ -7,6 +7,7 @@ from frappe import _
 from frappe.model.document import BaseDocument
 from frappe.utils.jinja import get_jenv
 
+from print_designer.utils.milestone_print_rates import get_milestone_contract_rates
 from print_designer.utils.number_to_words_fields import (
     _print_language,
     _resolve_currency,
@@ -73,6 +74,18 @@ def render_user_text_withdoc(string, doctype, docname=None, row=None, send_to_ji
     doc = frappe.get_cached_doc(doctype, docname)
     doc.check_permission()
     return render_user_text(string=string, doc=doc, row=row, send_to_jinja=send_to_jinja)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_sales_invoice_preview_document(docname: str):
+    from frappe.client import get
+
+    invoice = get("Sales Invoice", name=docname)
+    rates = get_milestone_contract_rates(invoice)
+    for row in invoice.get("items") or []:
+        if row.name in rates and "rate" in row:
+            row.rate = rates[row.name]
+    return invoice
 
 
 @frappe.whitelist(allow_guest=False)

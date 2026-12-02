@@ -166,6 +166,7 @@ doctype_js = {
     ],
     "Sales Invoice": [
         "public/js/invoice_schedule/sales_invoice_milestone_grid.js",
+        "public/js/invoice_schedule/sales_invoice_milestone_totals.js",
         "public/js/thailand_wht/thailand_wht_vat_helper.js",
         "public/js/thailand_wht/thailand_wht_sales_invoice.js",
         "public/js/sales_invoice/vat_preview.js",
@@ -711,6 +712,10 @@ after_request = ["print_designer.pdf_generator.pdf.after_request"]
 override_doctype_class = {
     "Print Format": "print_designer.print_designer.overrides.print_format.PDPrintFormat",
     "Company": "print_designer.overrides.company.CustomCompany",
+}
+
+extend_doctype_class = {
+    "Sales Invoice": ["print_designer.overrides.milestone_sales_invoice.MilestoneSalesInvoice"],
 }
 
 # Path Relative to the app folder where default templates should be stored

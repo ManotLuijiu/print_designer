@@ -1,3 +1,4 @@
+{% from 'print_designer/page/print_designer/jinja/macros/table_field_value.html' import table_field_value with context %}
 {% macro render_statictext(element, send_to_jinja) -%}
 <div
 	style="position: absolute; top:{% if 'printY' in element %}{{ element.printY }}{% else %}{{ element.startY }}{% endif %}px; left:{% if 'printX' in element %}{{ element.printX }}{% else %}{{ element.startX }}{% endif %}px;{% if element.isFixedSize %}width:{{ element.width }}px;height:{{ element.height }}px;{% else %}width:fit-content; height:fit-content; max-width: {{ (settings.page.width - settings.page.marginLeft - settings.page.marginRight - element.startX) + 2 }}px; white-space:nowrap; {%endif%}"
@@ -167,7 +168,7 @@ field.is_static -%} {% if field.parseJinja %} {{ render_user_text(field.value, d
 send_to_jinja).get("message", "") }} {% else %} {{ translate_print_label(field.value) }} {% endif %} {%- elif
 field.doctype -%} {%- set value = _(frappe.db.get_value(field.doctype, doc[field.parentField],
 field.fieldname)) -%} {{ frappe.format(value, {'fieldtype': field.fieldtype, 'options':
-field.options}) }} {%- elif row -%} {{row.get_formatted(field.fieldname)}} {%- else -%}
+field.options}) }} {%- elif row -%} {{table_field_value(row, field.fieldname)}} {%- else -%}
 {{doc.get_formatted(field.fieldname)}} {%- endif -%}{%- endmacro -%}
 <!-- third Arg is row which is not sent outside table -->
 {% macro render_spantag(field, element, row = {}, send_to_jinja = {}) -%} {% set span_value =
