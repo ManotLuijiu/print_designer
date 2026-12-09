@@ -1,5 +1,6 @@
+from typing import Any, cast
+
 import frappe
-from frappe import _
 
 
 @frappe.whitelist()
@@ -16,7 +17,6 @@ def generate_batch_wht_certificates(filters):
     certificates = []
     for payment in payments:
         # Generate certificate for each payment
-        doc = frappe.get_doc("Payment Entry", payment.name)
         pdf = frappe.get_print(
             "Payment Entry",
             payment.name,
@@ -56,7 +56,7 @@ def create_wht_summary_report(from_date, to_date):
         ORDER BY pe.posting_date
     """
 
-    data = frappe.db.sql(sql, (from_date, to_date), as_dict=1)
+    data = cast("Any", frappe.db.sql(sql, (from_date, to_date), as_dict=1))
 
     # Calculate totals
     total_paid = sum(d.custom_total_amount_paid or 0 for d in data)

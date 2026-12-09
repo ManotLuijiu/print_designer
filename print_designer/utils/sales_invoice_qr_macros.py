@@ -3,6 +3,8 @@ Sales Invoice QR Code Jinja Macros for Print Designer
 Provides Jinja macro functions for Thai e-Tax QR codes in print formats
 """
 
+from typing import Any, cast
+
 import frappe
 from frappe.utils import flt
 
@@ -22,7 +24,7 @@ def render_sales_invoice_qr(invoice_name, position="bottom-right", size=100):
         HTML string with QR code and positioning styles
     """
     try:
-        invoice = frappe.get_doc("Sales Invoice", invoice_name)
+        invoice = cast("Any", frappe.get_doc("Sales Invoice", invoice_name))
 
         # Check if QR display is enabled
         show_qr = invoice.get("custom_show_qr_on_print")
@@ -78,7 +80,7 @@ def render_sales_invoice_qr_footer(invoice_name, size=80):
         HTML string suitable for footer placement
     """
     try:
-        invoice = frappe.get_doc("Sales Invoice", invoice_name)
+        invoice = cast("Any", frappe.get_doc("Sales Invoice", invoice_name))
 
         # Check if QR display is enabled
         show_qr = invoice.get("custom_show_qr_on_print")
@@ -121,7 +123,7 @@ def render_sales_invoice_verification_info(invoice_name):
         HTML string with QR code and invoice summary for verification
     """
     try:
-        invoice = frappe.get_doc("Sales Invoice", invoice_name)
+        invoice = cast("Any", frappe.get_doc("Sales Invoice", invoice_name))
 
         # Check if QR display is enabled
         show_qr = invoice.get("custom_show_qr_on_print")
@@ -208,7 +210,7 @@ def render_sales_invoice_qr_compact(invoice_name, size=60):
         HTML string with minimal QR code display
     """
     try:
-        invoice = frappe.get_doc("Sales Invoice", invoice_name)
+        invoice = cast("Any", frappe.get_doc("Sales Invoice", invoice_name))
 
         # Check if QR display is enabled
         show_qr = invoice.get("custom_show_qr_on_print")
@@ -252,7 +254,7 @@ def get_sales_invoice_qr_data_url(invoice_name):
         Data URL string or empty string if QR not available
     """
     try:
-        invoice = frappe.get_doc("Sales Invoice", invoice_name)
+        invoice = cast("Any", frappe.get_doc("Sales Invoice", invoice_name))
 
         show_qr = invoice.get("custom_show_qr_on_print")
         if show_qr is not None and not show_qr:

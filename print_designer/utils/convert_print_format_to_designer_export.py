@@ -22,15 +22,13 @@ Examples:
 
 import json
 import sys
-from pathlib import Path
 from datetime import datetime
-from typing import Dict, List, Tuple, Optional
+from pathlib import Path
+from typing import Dict, List, Tuple
 
 
 def create_designer_export_dict(
-    print_format_dict: Dict,
-    exported_by: str = "Conversion Script",
-    frappe_version: str = "15.0.0"
+    print_format_dict: Dict, exported_by: str = "Conversion Script", frappe_version: str = "15.0.0"
 ) -> Dict:
     """
     Create Print Designer export structure from a Print Format dictionary.
@@ -47,8 +45,8 @@ def create_designer_export_dict(
     Returns:
         Dict with Print Designer export structure
     """
-    name = print_format_dict.get('name', 'Imported Print Format')
-    doc_type = print_format_dict.get('doc_type', '')
+    name = print_format_dict.get("name", "Imported Print Format")
+    doc_type = print_format_dict.get("doc_type", "")
 
     return {
         "export_date": datetime.now().isoformat(),
@@ -58,8 +56,8 @@ def create_designer_export_dict(
         "metadata": {
             "exported_by": exported_by,
             "original_name": name,
-            "description": f"Converted Print Designer format for {doc_type}: {name}"
-        }
+            "description": f"Converted Print Designer format for {doc_type}: {name}",
+        },
     }
 
 
@@ -76,23 +74,30 @@ def convert_to_designer_export(input_file: str, output_file: str, quiet: bool = 
         Dict with conversion result info
     """
     # Read the Print Format DocType JSON
-    with open(input_file, 'r', encoding='utf-8') as f:
-        print_format_doc = json.load(f)
+    # A missing or broken input file is the error of the caller: the exception
+    # is propagated unchanged.
+    try:
+        with open(input_file, "r", encoding="utf-8") as f:
+            print_format_doc = json.load(f)
+    except BaseException:
+        raise
 
     # Use shared conversion function
     designer_export = create_designer_export_dict(
-        print_format_dict=print_format_doc,
-        exported_by="Conversion Script",
-        frappe_version="15.0.0"
+        print_format_dict=print_format_doc, exported_by="Conversion Script", frappe_version="15.0.0"
     )
 
     # Extract fields for return value
-    name = print_format_doc.get('name', 'Imported Print Format')
-    doc_type = print_format_doc.get('doc_type', '')
+    name = print_format_doc.get("name", "Imported Print Format")
+    doc_type = print_format_doc.get("doc_type", "")
 
     # Write the converted format
-    with open(output_file, 'w', encoding='utf-8') as f:
-        json.dump(designer_export, f, indent=2, ensure_ascii=False)
+    # A failed write is the error of the caller: the exception is propagated unchanged.
+    try:
+        with open(output_file, "w", encoding="utf-8") as f:
+            json.dump(designer_export, f, indent=2, ensure_ascii=False)
+    except BaseException:
+        raise
 
     if not quiet:
         print("✅ Conversion successful!")
@@ -106,7 +111,7 @@ def convert_to_designer_export(input_file: str, output_file: str, quiet: bool = 
         "name": name,
         "doc_type": doc_type,
         "input_file": input_file,
-        "output_file": output_file
+        "output_file": output_file,
     }
 
 
@@ -135,7 +140,7 @@ def convert_folder_batch(source_folder: str, target_folder: str) -> Tuple[List[D
     target_path.mkdir(parents=True, exist_ok=True)
 
     # Find all .txt and .json files in source folder
-    input_files = list(source_path.glob('*.txt')) + list(source_path.glob('*.json'))
+    input_files = list(source_path.glob("*.txt")) + list(source_path.glob("*.json"))
 
     if not input_files:
         print(f"⚠️  No .txt or .json files found in {source_folder}")
@@ -155,27 +160,17 @@ def convert_folder_batch(source_folder: str, target_folder: str) -> Tuple[List[D
         print(f"[{idx}/{len(input_files)}] Converting: {input_file.name}...")
 
         try:
-            result = convert_to_designer_export(
-                str(input_file),
-                str(output_file),
-                quiet=True
-            )
+            result = convert_to_designer_export(str(input_file), str(output_file), quiet=True)
             successful.append(result)
             print(f"   ✅ Success: {result['name']} ({result['doc_type']})")
 
         except json.JSONDecodeError as e:
-            error_info = {
-                "input_file": str(input_file),
-                "error": f"Invalid JSON: {str(e)}"
-            }
+            error_info = {"input_file": str(input_file), "error": f"Invalid JSON: {str(e)}"}
             failed.append(error_info)
             print(f"   ❌ Failed: Invalid JSON - {str(e)}")
 
         except Exception as e:
-            error_info = {
-                "input_file": str(input_file),
-                "error": str(e)
-            }
+            error_info = {"input_file": str(input_file), "error": str(e)}
             failed.append(error_info)
             print(f"   ❌ Failed: {str(e)}")
 

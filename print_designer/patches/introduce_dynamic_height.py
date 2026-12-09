@@ -1,4 +1,3 @@
-import frappe
 
 from print_designer.patches.patch_utils import patch_formats
 
@@ -10,7 +9,7 @@ def execute():
 		if el.get("type") == "text" and not el.get("isDynamic"):
 			return
 
-		if not "isDynamicHeight" in el:
+		if "isDynamicHeight" not in el:
 			el["isDynamicHeight"] = False
 
 	patch_formats(

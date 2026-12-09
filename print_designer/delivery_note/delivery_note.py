@@ -1,20 +1,24 @@
+import base64
+import io
+from typing import Any, cast
+
 import frappe
 import qrcode
-import io
-import base64
-from frappe.utils import get_url
+from frappe.utils import get_url, now
 
 
 def generate_approval_qr_code(delivery_note_name):
     """Generate QR code for delivery note approval"""
 
     # Create approval URL
-    approval_url = f"{get_url()}/api/method/custom_app.delivery_note.approve_delivery?dn={delivery_note_name}"
+    approval_url = (
+        f"{get_url()}/api/method/custom_app.delivery_note.approve_delivery?dn={delivery_note_name}"
+    )
 
     # Generate QR code
     qr = qrcode.QRCode(
         version=1,
-        error_correction=qrcode.constants.ERROR_CORRECT_L,
+        error_correction=cast("Any", qrcode).constants.ERROR_CORRECT_L,
         box_size=10,
         border=4,
     )
@@ -26,7 +30,7 @@ def generate_approval_qr_code(delivery_note_name):
 
     # Convert to base64
     buffered = io.BytesIO()
-    img.save(buffered, format="PNG")
+    cast("Any", img).save(buffered, format="PNG")
     img_str = base64.b64encode(buffered.getvalue()).decode()
 
     return f"data:image/png;base64,{img_str}"
@@ -37,8 +41,8 @@ def approve_delivery(dn):
     """API endpoint for delivery note approval"""
     try:
         doc = frappe.get_doc("Delivery Note", dn)
-        doc.custom_approval_status = "Approved"
-        doc.custom_approved_on = frappe.utils.now()
+        doc.set("custom_approval_status", "Approved")
+        doc.set("custom_approved_on", now())
         doc.save()
 
         return {"status": "success", "message": "Delivery Note approved successfully"}

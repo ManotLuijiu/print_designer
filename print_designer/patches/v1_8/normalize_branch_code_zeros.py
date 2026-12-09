@@ -11,6 +11,8 @@ This patch ensures all branch codes are properly formatted with 5 digits.
 Thai Tax Compliance: '00000' is the standard head office branch code
 """
 
+from typing import Any, cast
+
 import frappe
 
 
@@ -57,7 +59,10 @@ def normalize_branch_codes(doctype):
 
     # Find all records with '0' instead of '00000'
     # Also handle any other single-digit or incomplete branch codes
-    records_to_normalize = frappe.db.sql(f"""
+    records_to_normalize = cast(
+        "list[Any]",
+        frappe.db.sql(
+            f"""
         SELECT name, pd_custom_branch_code
         FROM `{table_name}`
         WHERE pd_custom_branch_code IS NOT NULL
@@ -67,7 +72,10 @@ def normalize_branch_codes(doctype):
             pd_custom_branch_code = '0'
             OR LENGTH(pd_custom_branch_code) < 5
         )
-    """, as_dict=True)
+    """,
+            as_dict=True,
+        ),
+    )
 
     if not records_to_normalize:
         print(f"   ✅ No records need normalization in {doctype}")
@@ -87,15 +95,11 @@ def normalize_branch_codes(doctype):
                 new_value = old_value.zfill(5)  # Pad with zeros to make 5 digits
             else:
                 # If not pure numeric, set to default head office code
-                new_value = '00000'
+                new_value = "00000"
 
             # Update the value
             frappe.db.set_value(
-                doctype,
-                record.name,
-                "pd_custom_branch_code",
-                new_value,
-                update_modified=False
+                doctype, record.name, "pd_custom_branch_code", new_value, update_modified=False
             )
 
             print(f"      ✓ {record.name}: '{old_value}' → '{new_value}'")

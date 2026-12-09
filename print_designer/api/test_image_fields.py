@@ -5,7 +5,9 @@ import frappe
 def test_image_fields():
     """Test function to check if signature fields appear in Dynamic Images"""
     try:
-        from print_designer.print_designer.page.print_designer.print_designer import get_image_docfields
+        from print_designer.print_designer.page.print_designer.print_designer import (
+            get_image_docfields,
+        )
         
         # Get all image fields
         image_fields = get_image_docfields()
@@ -129,7 +131,9 @@ def check_approved_by_signature():
 def check_specific_signature_in_api():
     """Check if pd_custom_approved_by_signature fields appear in get_image_docfields API"""
     try:
-        from print_designer.print_designer.page.print_designer.print_designer import get_image_docfields
+        from print_designer.print_designer.page.print_designer.print_designer import (
+            get_image_docfields,
+        )
         
         # Get all image fields from API
         image_fields = get_image_docfields()

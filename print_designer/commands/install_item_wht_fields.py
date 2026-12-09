@@ -14,6 +14,8 @@ Location: Purchase Invoice / Item DocTypes
 
 # For backup / reference only
 
+from typing import Any, cast
+
 import frappe
 from frappe import _
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
@@ -85,15 +87,18 @@ def check_item_wht_fields():
 
     required_field = "pd_custom_wht_income_type"
 
-    existing_field = frappe.db.sql(
-        """
+    existing_field = cast(
+        "list[Any]",
+        frappe.db.sql(
+            """
         SELECT fieldname, label, depends_on
         FROM `tabCustom Field`
         WHERE dt = 'Item'
         AND fieldname = %s
     """,
-        required_field,
-        as_dict=True,
+            cast("Any", required_field),
+            as_dict=True,
+        ),
     )
 
     if existing_field:

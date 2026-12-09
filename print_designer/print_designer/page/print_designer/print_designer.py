@@ -89,7 +89,13 @@ def get_sales_invoice_preview_document(docname: str):
 
 
 @frappe.whitelist(allow_guest=False)
-def get_number_to_words_preview(doctype, docname, print_format, language=None):
+def get_number_to_words_preview(
+    doctype,
+    docname,
+    print_format,
+    language=None,
+    language_is_explicit=False,
+):
     doc = frappe.get_doc(doctype, docname)
     doc.check_permission("read")
     print_format_doc = frappe.get_doc("Print Format", print_format)
@@ -106,6 +112,10 @@ def get_number_to_words_preview(doctype, docname, print_format, language=None):
         # absent when the request runs outside a session (a background job, a
         # command, a test), and the preview still has to answer.
         user_language=getattr(frappe.local, "lang", None),
+        # The language of the toolbar of the designer is a choice of the user
+        # when the user picked it, and the default of the Print Format when it
+        # was only read from the format.
+        explicit_language_is_a_choice=bool(language_is_explicit),
     )
     meta = frappe.get_meta(doctype)
     pairs = get_number_to_words_pairs(print_format_doc)

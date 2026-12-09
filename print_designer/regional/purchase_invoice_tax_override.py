@@ -6,6 +6,8 @@ Override tax account for credit service purchases.
 Credit service purchases should use Input VAT Undue instead of Input VAT.
 """
 
+from typing import Any, cast
+
 import frappe
 
 
@@ -105,7 +107,7 @@ def _create_input_vat_undue_record(doc, input_vat_undue_account):
         return  # Already exists
 
     try:
-        vat_record = frappe.new_doc("Input VAT Undue")
+        vat_record = cast("Any", frappe.new_doc("Input VAT Undue"))
         vat_record.purchase_invoice = doc.name
         vat_record.supplier = doc.supplier
         vat_record.supplier_name = doc.supplier_name
@@ -128,7 +130,7 @@ def _create_input_vat_undue_record(doc, input_vat_undue_account):
         if hasattr(doc, "tax_id") and doc.tax_id:
             vat_record.supplier_tax_id = doc.tax_id
         elif doc.supplier:
-            supplier_doc = frappe.get_doc("Supplier", doc.supplier)
+            supplier_doc = cast("Any", frappe.get_doc("Supplier", doc.supplier))
             vat_record.supplier_tax_id = supplier_doc.tax_id or ""
 
             if hasattr(supplier_doc, "pd_custom_branch_code"):
@@ -146,11 +148,14 @@ def _create_input_vat_undue_record(doc, input_vat_undue_account):
 @frappe.whitelist()
 def get_input_vat_undue_status(purchase_invoice):
     """Get Input VAT Undue status for a Purchase Invoice"""
-    record = frappe.db.get_value(
-        "Input VAT Undue",
-        {"purchase_invoice": purchase_invoice},
-        ["name", "status", "tax_invoice_number", "tax_invoice_date", "vat_amount"],
-        as_dict=True,
+    record = cast(
+        "Any",
+        frappe.db.get_value(
+            "Input VAT Undue",
+            {"purchase_invoice": purchase_invoice},
+            ["name", "status", "tax_invoice_number", "tax_invoice_date", "vat_amount"],
+            as_dict=True,
+        ),
     )
 
     if record:

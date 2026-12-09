@@ -1,7 +1,7 @@
 from urllib.parse import urlencode
 
-import frappe
 import requests
+from frappe.utils import get_url
 
 
 def test_print_button_api_fix():
@@ -24,14 +24,16 @@ def test_print_button_api_fix():
             "_lang": "en",
         }
 
-        base_url = frappe.utils.get_url()
+        base_url = get_url()
 
         # Test 1: PDF Button API (Reference - should work correctly)
         print("\n📄 TEST 1: PDF Button API (Reference)")
         print("-" * 30)
 
         pdf_params = doc_params.copy()
-        pdf_url = f"{base_url}/api/method/frappe.utils.print_format.download_pdf?{urlencode(pdf_params)}"
+        pdf_url = (
+            f"{base_url}/api/method/frappe.utils.print_format.download_pdf?{urlencode(pdf_params)}"
+        )
         print(f"PDF URL: {pdf_url}")
 
         # Test 2: OLD Print Button API (Should be problematic)
@@ -50,9 +52,7 @@ def test_print_button_api_fix():
 
         new_print_params = doc_params.copy()
         new_print_params["trigger_print"] = "1"
-        new_print_url = (
-            f"{base_url}/print_designer_preview?{urlencode(new_print_params)}"
-        )
+        new_print_url = f"{base_url}/print_designer_preview?{urlencode(new_print_params)}"
         print(f"New Print URL: {new_print_url}")
         print("✅ This uses Print Designer rendering system (same as PDF)")
 
@@ -87,12 +87,8 @@ def test_print_button_api_fix():
                 print(f"✅ Endpoint Response: HTTP {response.status_code}")
                 print(f"✅ Print Designer ID: {'FOUND' if has_pd_id else 'MISSING'}")
                 print(f"✅ Print Designer CSS: {'LOADED' if has_pd_css else 'MISSING'}")
-                print(
-                    f"✅ Page Numbering Script: {'INCLUDED' if has_page_script else 'MISSING'}"
-                )
-                print(
-                    f"✅ Action Banner: {'PRESENT' if has_action_banner else 'MISSING'}"
-                )
+                print(f"✅ Page Numbering Script: {'INCLUDED' if has_page_script else 'MISSING'}")
+                print(f"✅ Action Banner: {'PRESENT' if has_action_banner else 'MISSING'}")
 
                 # Calculate success score
                 checks = [has_pd_id, has_pd_css, has_page_script, has_action_banner]
@@ -165,8 +161,7 @@ def test_print_button_client_script():
         has_new_endpoint = "/print_designer_preview" in content
         has_old_endpoint = (
             "/printview" in content
-            and "print_designer_preview"
-            not in content.split("/printview")[1].split("\n")[0]
+            and "print_designer_preview" not in content.split("/printview")[1].split("\n")[0]
         )
 
         print(

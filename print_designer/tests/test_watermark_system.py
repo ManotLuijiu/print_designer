@@ -1,18 +1,19 @@
 # File: print_designer/tests/test_watermark_system.py
 
 import unittest
+from typing import Any, cast
 
 import frappe
 
 
-def get_watermark_settings():
+def get_watermark_settings() -> Any:
     """Return the Watermark Settings document (or None).
 
     The DocType is not a Single DocType, so `frappe.get_single` and
     `frappe.db.exists(dt, dt)` do not resolve the record. The record is
     looked up by its actual name.
     """
-    name = frappe.db.get_value("Watermark Settings", {}, "name")
+    name = cast("Any", frappe.db.get_value("Watermark Settings", {}, "name"))
     if not name:
         return None
     return frappe.get_doc("Watermark Settings", name)
@@ -31,10 +32,10 @@ class TestWatermarkSystem(unittest.TestCase):
         if not frappe.db.exists("Print Format", "Test Watermark Format"):
             print_format = frappe.new_doc("Print Format")
             print_format.name = "Test Watermark Format"
-            print_format.doc_type = "Sales Invoice"
-            print_format.module = "Print Designer"
-            print_format.standard = "No"
-            print_format.html = "<div>Test Print Format</div>"
+            print_format.set("doc_type", "Sales Invoice")
+            print_format.set("module", "Print Designer")
+            print_format.set("standard", "No")
+            print_format.set("html", "<div>Test Print Format</div>")
             print_format.insert()
 
         # The print format is referenced by the print format configs, it has
@@ -58,15 +59,15 @@ class TestWatermarkSystem(unittest.TestCase):
             settings.insert(ignore_permissions=True)
 
         # Reset the record for the test
-        settings.watermark_templates = []
-        settings.print_format_configs = []
-        settings.enabled = 1
-        settings.default_mode = "Copy on All Pages"
-        settings.default_font_size = 24
-        settings.default_position = "Top Right"
-        settings.default_font_family = "Sarabun"
-        settings.default_color = "#999999"
-        settings.default_opacity = 0.6
+        settings.set("watermark_templates", [])
+        settings.set("print_format_configs", [])
+        settings.set("enabled", 1)
+        settings.set("default_mode", "Copy on All Pages")
+        settings.set("default_font_size", 24)
+        settings.set("default_position", "Top Right")
+        settings.set("default_font_family", "Sarabun")
+        settings.set("default_color", "#999999")
+        settings.set("default_opacity", 0.6)
         settings.save(ignore_permissions=True)
 
         self.settings_name = settings.name
@@ -74,23 +75,23 @@ class TestWatermarkSystem(unittest.TestCase):
     def test_watermark_settings_creation(self):
         """Test Watermark Settings DocType creation and validation"""
         settings = self.get_settings()
-        self.assertTrue(settings.enabled)
-        self.assertEqual(settings.default_mode, "Copy on All Pages")
-        self.assertEqual(settings.default_font_size, 24)
-        self.assertEqual(settings.default_position, "Top Right")
+        self.assertTrue(settings.get("enabled"))
+        self.assertEqual(settings.get("default_mode"), "Copy on All Pages")
+        self.assertEqual(settings.get("default_font_size"), 24)
+        self.assertEqual(settings.get("default_position"), "Top Right")
 
     def test_watermark_settings_validation(self):
         """Test validation rules for Watermark Settings"""
         settings = self.get_settings()
 
         # Test invalid font size
-        settings.default_font_size = 100
+        settings.set("default_font_size", 100)
         with self.assertRaises(frappe.ValidationError):
             settings.save()
 
         # Test invalid opacity
-        settings.default_font_size = 24
-        settings.default_opacity = 1.5
+        settings.set("default_font_size", 24)
+        settings.set("default_opacity", 1.5)
         with self.assertRaises(frappe.ValidationError):
             settings.save()
 
@@ -114,8 +115,8 @@ class TestWatermarkSystem(unittest.TestCase):
         settings.save()
 
         # Verify template was added
-        self.assertEqual(len(settings.watermark_templates), 1)
-        template = settings.watermark_templates[0]
+        self.assertEqual(len(settings.get("watermark_templates")), 1)
+        template = settings.get("watermark_templates")[0]
         self.assertEqual(template.template_name, "Test Template")
         self.assertEqual(template.watermark_mode, "Original on First Page")
         self.assertEqual(template.font_size, 28)
@@ -138,8 +139,8 @@ class TestWatermarkSystem(unittest.TestCase):
         settings.save()
 
         # Verify config was added
-        self.assertEqual(len(settings.print_format_configs), 1)
-        config = settings.print_format_configs[0]
+        self.assertEqual(len(settings.get("print_format_configs")), 1)
+        config = settings.get("print_format_configs")[0]
         self.assertEqual(config.print_format, "Test Watermark Format")
         self.assertTrue(config.override_settings)
         self.assertEqual(config.font_size, 32)
@@ -267,16 +268,14 @@ class TestWatermarkSystem(unittest.TestCase):
             "opacity": 0.7,
         }
 
-        result = save_print_format_watermark_config(
-            "Test Watermark Format", config_data
-        )
+        result = save_print_format_watermark_config("Test Watermark Format", config_data)
         self.assertTrue(result["success"])
 
         # Verify saved configuration
         settings = self.get_settings()
-        self.assertEqual(len(settings.print_format_configs), 1)
+        self.assertEqual(len(settings.get("print_format_configs")), 1)
 
-        config = settings.print_format_configs[0]
+        config = settings.get("print_format_configs")[0]
         self.assertEqual(config.print_format, "Test Watermark Format")
         self.assertEqual(config.font_size, 26)
         self.assertEqual(config.position, "Top Center")
@@ -302,7 +301,7 @@ class TestWatermarkSystem(unittest.TestCase):
 
         # Verify template was created
         settings = self.get_settings()
-        template_names = [t.template_name for t in settings.watermark_templates]
+        template_names = [t.template_name for t in settings.get("watermark_templates")]
         self.assertIn("New API Template", template_names)
 
     def test_watermark_disabled_scenario(self):
@@ -311,7 +310,7 @@ class TestWatermarkSystem(unittest.TestCase):
 
         # Disable watermark system
         settings = self.get_settings()
-        settings.enabled = 0
+        settings.set("enabled", 0)
         settings.save()
 
         # Test API response
@@ -404,9 +403,7 @@ def validate_watermark_installation():
 
     # Check if JS files are accessible
     try:
-        js_path = frappe.get_app_path(
-            "print_designer", "public", "js", "print_watermark.js"
-        )
+        js_path = frappe.get_app_path("print_designer", "public", "js", "print_watermark.js")
         import os
 
         js_exists = os.path.exists(js_path)
@@ -416,9 +413,7 @@ def validate_watermark_installation():
 
     # Check if CSS files are accessible
     try:
-        css_path = frappe.get_app_path(
-            "print_designer", "public", "css", "watermark.css"
-        )
+        css_path = frappe.get_app_path("print_designer", "public", "css", "watermark.css")
         import os
 
         css_exists = os.path.exists(css_path)
@@ -436,19 +431,18 @@ def validate_watermark_installation():
             all_passed = False
 
     if all_passed:
-        print(
-            "\n🎉 All validation checks passed! Watermark system is properly installed."
-        )
+        print("\n🎉 All validation checks passed! Watermark system is properly installed.")
 
         # Test basic functionality
         try:
             if settings_exists:
                 settings = get_watermark_settings()
                 print(
-                    f"\nWatermark system status: {'Enabled' if settings.enabled else 'Disabled'}"
+                    f"\nWatermark system status: "
+                    f"{'Enabled' if settings.get('enabled') else 'Disabled'}"
                 )
-                print(f"Default mode: {settings.default_mode}")
-                print(f"Templates configured: {len(settings.watermark_templates)}")
+                print(f"Default mode: {settings.get('default_mode')}")
+                print(f"Templates configured: {len(settings.get('watermark_templates'))}")
         except Exception as e:
             print(f"\nWarning: Could not retrieve settings details: {e}")
     else:

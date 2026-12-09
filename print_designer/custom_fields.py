@@ -40,8 +40,11 @@ Note: Do NOT add Customer/Supplier fields here - use their dedicated installers!
 
 # Optional import - signature_fields may be disabled/removed
 try:
-    from .signature_fields import get_signature_fields
-except ImportError:
+    import importlib
+
+    _signature_fields_module = importlib.import_module(".signature_fields", __package__)
+    get_signature_fields = getattr(_signature_fields_module, "get_signature_fields")
+except (ImportError, AttributeError):
 
     def get_signature_fields():
         """Fallback when signature_fields module is not available"""

@@ -29,7 +29,9 @@ def execute():
             anchor = anchors[anchor]
         if not anchor or anchor in seen or not frappe.get_meta("Payment Entry").has_field(anchor):
             anchor = "remarks"
-        frappe.db.set_value("Custom Field", field.name, "insert_after", anchor, update_modified=False)
+        frappe.db.set_value(
+            "Custom Field", field.name, "insert_after", anchor, update_modified=False
+        )
 
     # Frappe leaves the physical columns available for historical recovery.
     for field in fields:
@@ -44,7 +46,9 @@ def _verify_received_certificate_data():
     if not legacy_fields:
         return
 
-    field_names = dict(zip(LEGACY_FIELDS, ("wht_certificate_no", "wht_certificate_date"), strict=True))
+    field_names: dict[str, str] = dict(
+        zip(LEGACY_FIELDS, ("wht_certificate_no", "wht_certificate_date"), strict=True)
+    )
     receipts = frappe.get_all(
         "Payment Entry",
         filters={"payment_type": "Receive"},
@@ -52,11 +56,16 @@ def _verify_received_certificate_data():
         fields=["name", *legacy_fields],
     )
     for receipt in receipts:
-        values = {field_names[field]: receipt[field] for field in legacy_fields if receipt.get(field)}
+        values = {
+            field_names[field]: receipt[field] for field in legacy_fields if receipt.get(field)
+        }
         if values and (
             not frappe.db.exists("DocType", "Receive WHT Register")
             or not frappe.db.exists(
-                "Receive WHT Register", {"payment_entry": receipt.name, "docstatus": ["<", 2], **values}
+                "Receive WHT Register",
+                {"payment_entry": receipt.name, "docstatus": ["<", 2], **values},
             )
         ):
-            frappe.throw(f"Payment Entry {receipt.name} has certificate data that is missing from its WHT register.")
+            frappe.throw(
+                f"Payment Entry {receipt.name} has certificate data that is missing from its WHT register."
+            )

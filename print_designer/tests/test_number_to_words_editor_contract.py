@@ -1,7 +1,6 @@
 import unittest
 from pathlib import Path
 
-
 APP = Path(__file__).parents[1]
 MAIN_STORE = APP / "public/js/print_designer/store/MainStore.js"
 ELEMENT_STORE = APP / "public/js/print_designer/store/ElementStore.js"

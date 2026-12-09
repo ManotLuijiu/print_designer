@@ -155,9 +155,9 @@ def test_stock_entry_creation():
     try:
         # Test creating a Stock Entry document (don't save it)
         stock_entry = frappe.new_doc("Stock Entry")
-        stock_entry.stock_entry_type = "Material Transfer"
-        stock_entry.pd_custom_watermark_text = "Test"
-        stock_entry.purpose = "Material Transfer"
+        stock_entry.set("stock_entry_type", "Material Transfer")
+        stock_entry.set("pd_custom_watermark_text", "Test")
+        stock_entry.set("purpose", "Material Transfer")
 
         # This should not cause an error now
         print("  ✅ Stock Entry with pd_custom_watermark_text can be created without error")

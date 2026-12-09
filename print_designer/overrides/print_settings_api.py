@@ -15,27 +15,29 @@ Registered in hooks.py line 519:
 Called from Frappe core print.js setup_additional_settings() (line ~236).
 """
 
+from typing import Any, cast
+
 import frappe
 
 
 def _field_with_stored_value(print_settings, fieldname):
-	"""The sidebar field with the value that is stored in the Print Settings.
+    """The sidebar field with the value that is stored in the Print Settings.
 
-	A value that was never stored falls back to the default of the field.
-	Frappe does not fill the defaults of a single doctype that exists
-	already, so a checkbox without a stored value would show up unchecked
-	although its default is on.
-	"""
-	df = print_settings.meta.get_field(fieldname)
-	if not df:
-		return None
+    A value that was never stored falls back to the default of the field.
+    Frappe does not fill the defaults of a single doctype that exists
+    already, so a checkbox without a stored value would show up unchecked
+    although its default is on.
+    """
+    df = print_settings.meta.get_field(fieldname)
+    if not df:
+        return None
 
-	value = print_settings.get(fieldname)
-	if value is None:
-		value = df.default
+    value = print_settings.get(fieldname)
+    if value is None:
+        value = df.default
 
-	df.default = value
-	return df
+    df.default = value
+    return df
 
 
 @frappe.whitelist()
@@ -66,7 +68,7 @@ def get_print_settings_to_show(doctype, docname):
 
     # Get fields from document's get_print_settings method if it exists (ERPNext logic)
     if hasattr(doc, "get_print_settings"):
-        erpnext_fields = doc.get_print_settings() or []
+        erpnext_fields = cast("Any", doc).get_print_settings() or []
         print(f"[PD-PRINT-SETTINGS] ERPNext returned fields: {erpnext_fields}", file=sys.stderr)
 
         # Add ERPNext fields to our list

@@ -6,6 +6,7 @@ This patch ensures Sales Invoice has the same net total fields as Quotation.
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_field
 
+
 def execute():
     """Install the missing Sales Invoice WHT net total fields"""
     

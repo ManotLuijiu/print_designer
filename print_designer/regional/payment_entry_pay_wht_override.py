@@ -7,8 +7,7 @@ supplier payments where WHT is deducted when paying suppliers.
 """
 
 import frappe
-from frappe.utils import flt, cint
-from frappe import _
+
 
 # TODO: Uncomment after Purchase Order/Invoice debugging complete
 def add_thai_wht_pay_regional_gl_entries(gl_entries, doc):

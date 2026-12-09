@@ -794,6 +794,7 @@ function patchDeskPreviewRenderer(PrintViewClass) {
 				letterhead: this.get_letterhead(),
 				settings: this.additional_settings,
 				_lang: this.lang_code,
+				_lang_explicit: the_print_language_is_a_choice(),
 			},
 			callback: (r) => {
 				if (!r.exc) callback(r.message);
@@ -837,6 +838,12 @@ const PDPrintLanguageState = {
 	lastAppliedFormat: null,
 	patchRetries: 0,
 	patchMaxRetries: 50,
+	// The language that the user chose in the sidebar. The language of the
+	// session is not a choice: the default of the Print Format wins over it.
+	chosenLanguage: null,
+	// True while the app itself sets the language of the sidebar, so that the
+	// change event of the app is not read as a choice of the user.
+	applyingOwnLanguage: false,
 };
 
 // Page Orientation state - defined before first use
@@ -857,6 +864,21 @@ apply_print_language();
 apply_page_orientation_from_print_format();
 patch_refresh_print_format();
 patch_profile_suggestion();
+patch_print_doc_with_the_language_choice();
+
+$(document).on("change", 'input[data-fieldname="language"]', () => {
+	if (PDPrintLanguageState.applyingOwnLanguage) return;
+
+	const the_language = $('input[data-fieldname="language"]').val();
+	if (!the_language) return;
+
+	// The user picked a language in the sidebar. The server needs to know that
+	// this language is a choice, because a choice wins over the default of the
+	// Print Format, also when the chosen language is the language of the
+	// session.
+	PDPrintLanguageState.chosenLanguage = the_language;
+	console.log("[PD Language] The user chose the language:", the_language);
+});
 
 $(document).on("change", 'input[data-fieldname="print_format"]', () => {
 	queue_print_language_apply(150);
@@ -1354,7 +1376,14 @@ function set_language(lang_code) {
 	if (!lang_input.length || !lang_code) return;
 	if (lang_input.val() === lang_code) return;
 
-	lang_input.val(lang_code).trigger("change");
+	// The app sets the language of the sidebar itself, so the change event
+	// that it fires is not a choice of the user.
+	PDPrintLanguageState.applyingOwnLanguage = true;
+	try {
+		lang_input.val(lang_code).trigger("change");
+	} finally {
+		PDPrintLanguageState.applyingOwnLanguage = false;
+	}
 
 	if (lang_display.length) {
 		lang_display.text(lang_code);
@@ -1362,6 +1391,54 @@ function set_language(lang_code) {
 		lang_display.attr("data-name", lang_code);
 		lang_display.attr("data-value", lang_code);
 	}
+}
+
+/**
+ * Whether the language of the request is a choice of the user.
+ *
+ * The sidebar shows a language that the user did not choose (the language of
+ * the session, or the default of the Print Format that the app applied). That
+ * language must not win over the default of the Print Format, so the server
+ * is told whether the language is a choice.
+ */
+function the_print_language_is_a_choice() {
+	return PDPrintLanguageState.chosenLanguage ? 1 : 0;
+}
+
+/**
+ * Add the marker of a chosen language to the URL of the printview.
+ *
+ * The PDF is opened in another window, so the marker of the Desk preview
+ * cannot travel with the request of the preview: it has to travel in the URL
+ * of the printview.
+ */
+function patch_print_doc_with_the_language_choice() {
+	if (!frappe.utils || typeof frappe.utils.print_doc !== "function") return;
+	if (frappe.utils.print_doc._pdLanguageChoicePatched) return;
+
+	const the_original = frappe.utils.print_doc;
+
+	frappe.utils.print_doc = function (...the_args) {
+		if (!the_print_language_is_a_choice()) {
+			return the_original.apply(this, the_args);
+		}
+
+		const the_open = window.open;
+		window.open = function (the_url, ...the_rest) {
+			window.open = the_open;
+			const the_marker = the_url.includes("?")
+				? "&_lang_explicit=1"
+				: "?_lang_explicit=1";
+			return the_open.call(window, the_url + the_marker, ...the_rest);
+		};
+
+		try {
+			return the_original.apply(this, the_args);
+		} finally {
+			window.open = the_open;
+		}
+	};
+	frappe.utils.print_doc._pdLanguageChoicePatched = true;
 }
 
 // =============================================================================

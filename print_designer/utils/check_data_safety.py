@@ -1,5 +1,6 @@
 import frappe
 
+
 def check_existing_data_safety():
 	"""Check what happens to existing user data after migration"""
 	print("🔍 CHECKING USER DATA SAFETY AFTER MIGRATION")
@@ -33,7 +34,7 @@ def check_existing_data_safety():
 		else:
 			print("  No existing forms found")
 
-	print(f"\n🛡️ DATA SAFETY VERIFICATION:")
+	print("\n🛡️ DATA SAFETY VERIFICATION:")
 	print("=" * 60)
 	print("✅ Field Type Change: String month values automatically converted to integers")
 	print("✅ Business Data: All tax amounts, certificates, and totals preserved")
@@ -44,7 +45,7 @@ def check_existing_data_safety():
 
 def demonstrate_data_preservation():
 	"""Show how the migration preserves data by example"""
-	print(f"\n🔄 MIGRATION PROCESS EXPLANATION:")
+	print("\n🔄 MIGRATION PROCESS EXPLANATION:")
 	print("=" * 60)
 	print("BEFORE Migration:")
 	print("  - tax_period_month: Select field with options '1','2','3'...'12'")
@@ -68,7 +69,7 @@ def run_safety_check():
 	check_existing_data_safety()
 	demonstrate_data_preservation()
 
-	print(f"\n🎯 CONCLUSION:")
+	print("\n🎯 CONCLUSION:")
 	print("=" * 60)
 	print("Your user data is 100% SAFE. The migration:")
 	print("✅ Only changes field type structure (not data content)")

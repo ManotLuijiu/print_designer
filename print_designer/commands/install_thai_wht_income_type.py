@@ -11,6 +11,7 @@ Usage:
 
 import csv
 import os
+from typing import Any, cast
 
 import frappe
 from frappe import _
@@ -125,25 +126,29 @@ def parse_csv_data():
 
     records = []
 
-    with open(csv_path, "r", encoding="utf-8") as f:
-        reader = csv.DictReader(f)
-        for row in reader:
-            form_type = row.get("Form", "").strip()
-            if not form_type:
-                continue
+    # The file was checked above; a read error must stop the import: the exception is propagated unchanged.
+    try:
+        with open(csv_path, "r", encoding="utf-8") as f:
+            reader = csv.DictReader(f)
+            for row in reader:
+                form_type = row.get("Form", "").strip()
+                if not form_type:
+                    continue
 
-            records.append(
-                {
-                    "form_type": form_type,
-                    "recipient_type": row.get("Recipient Type", "").strip(),
-                    "income_category": row.get("Income Category", "").strip(),
-                    "income_description": row.get("Income Description", "").strip(),
-                    "conditions": row.get("Conditions", "").strip(),
-                    "tax_rate": flt(row.get("Tax Rate (%)", 0)),
-                    "legal_reference": (row.get("Legal Reference (EN)") or "").strip(),
-                    "legal_reference_th": (row.get("Legal Reference (TH)") or "").strip(),
-                }
-            )
+                records.append(
+                    {
+                        "form_type": form_type,
+                        "recipient_type": row.get("Recipient Type", "").strip(),
+                        "income_category": row.get("Income Category", "").strip(),
+                        "income_description": row.get("Income Description", "").strip(),
+                        "conditions": row.get("Conditions", "").strip(),
+                        "tax_rate": flt(row.get("Tax Rate (%)", 0)),
+                        "legal_reference": (row.get("Legal Reference (EN)") or "").strip(),
+                        "legal_reference_th": (row.get("Legal Reference (TH)") or "").strip(),
+                    }
+                )
+    except BaseException:
+        raise
 
     return records
 
@@ -172,7 +177,15 @@ def seed_thai_wht_legal_references(records=None):
     references = {_legal_reference_key(record): record for record in records}
     existing = frappe.get_all(
         doctype,
-        fields=["name", "form_type", "recipient_type", "income_category", "tax_rate", "conditions", *fields],
+        fields=[
+            "name",
+            "form_type",
+            "recipient_type",
+            "income_category",
+            "tax_rate",
+            "conditions",
+            *fields,
+        ],
     )
     updated = 0
     for row in existing:
@@ -180,11 +193,12 @@ def seed_thai_wht_legal_references(records=None):
         if not seed:
             continue
         values = {
-            field: seed[field] for field in fields
+            field: seed[field]
+            for field in fields
             if seed[field] and not (row.get(field) or "").strip()
         }
         if values:
-            frappe.db.set_value(doctype, row.name, values)
+            frappe.db.set_value(doctype, row.name, cast("Any", values))
             updated += 1
     return updated
 
@@ -203,14 +217,16 @@ def _cleanup_invalid_tax_withholding_category_links():
         FROM `tabThai WHT Income Type` twi
         WHERE twi.tax_withholding_category IS NOT NULL AND twi.tax_withholding_category != ''
     """
-    records_with_links = frappe.db.sql(sql, as_dict=True)
+    records_with_links = cast("list[Any]", frappe.db.sql(sql, as_dict=True))
 
     cleared_count = 0
     for r in records_with_links:
         twc_name = r.tax_withholding_category
         # Check if the linked Tax Withholding Category exists
         if not frappe.db.exists("Tax Withholding Category", twc_name):
-            frappe.db.set_value("Thai WHT Income Type", r.name, "tax_withholding_category", None)
+            frappe.db.set_value(
+                "Thai WHT Income Type", cast("str", r.name), "tax_withholding_category", None
+            )
             cleared_count += 1
 
     if cleared_count > 0:
@@ -296,7 +312,7 @@ def install_thai_wht_income_types():
 
         if existing:
             # Update existing record IN-PLACE (preserves current doc name, avoids duplicate insert)
-            doc = frappe.get_doc("Thai WHT Income Type", existing)
+            doc = cast("Any", frappe.get_doc("Thai WHT Income Type", cast("str", existing)))
             doc.update(doc_data)
             doc.save(ignore_permissions=True)
             updated_count += 1

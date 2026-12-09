@@ -1,5 +1,6 @@
 import frappe
 
+
 def verify_signature_integration():
     """Verify that signature integration is working"""
     

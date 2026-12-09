@@ -43,6 +43,7 @@ import frappe
 from frappe import _
 from frappe.utils import flt, getdate
 
+from print_designer.custom.document_fields import field_value
 from print_designer.custom.sales_invoice_tax_contract import (
     CLASSIFICATION_SERVICES,
     REASON_ALREADY_DUE,
@@ -192,8 +193,19 @@ def convert_to_output_vat(
     is gone: a number in a field is not evidence that a tax invoice was
     issued.
 
-    The function is idempotent: a second call with the same number does
-    nothing.
+    The tax invoice number identifies the event.  The same event may be
+    corrected while its number stays the same.  Another tax invoice number
+    is another event, and it is refused on a row that was already
+    recognized: the ledger keeps one row and one tax invoice number per
+    invoice, so a second event cannot be represented.
+
+    The recognized amount never exceeds the VAT of the row.  A recognition
+    that is smaller than the VAT of the sale is a partial one: the row
+    keeps the status ``Partially Converted`` and the balance that is still
+    undue, instead of claiming a full conversion.
+
+    The function is idempotent: a second call with the same number and the
+    same amount does nothing.
     """
     record = _get_record(sales_invoice)
     if record is None:
@@ -205,15 +217,43 @@ def convert_to_output_vat(
         )
         return None
 
-    if record.get("status") == STATUS_CONVERTED:
-        if record.get("tax_invoice_number") == tax_invoice_number:
-            return record
+    if record.get("status") == STATUS_NOT_APPLICABLE:
         frappe.throw(
-            _("The Sales Invoice {0} was already converted with the tax invoice {1}.").format(
-                sales_invoice, record.get("tax_invoice_number")
-            ),
+            _("The Sales Invoice {0} carries no VAT liability to recognize.").format(sales_invoice),
             title=_("Output VAT Undue"),
         )
+
+    the_vat = flt(field_value(record, "vat_amount") or 0)
+    the_precision = record.precision("vat_amount")
+    amount = flt(recognized_amount) if recognized_amount is not None else the_vat
+    amount = flt(amount, the_precision)
+
+    if amount < 0:
+        frappe.throw(
+            _("The recognized VAT of the Sales Invoice {0} is negative.").format(sales_invoice),
+            title=_("Output VAT Undue"),
+        )
+
+    if flt(amount - the_vat, the_precision) > 0:
+        frappe.throw(
+            _(
+                "The recognized VAT of the Sales Invoice {0} is more than the VAT of the invoice."
+            ).format(sales_invoice),
+            title=_("Output VAT Undue"),
+        )
+
+    if record.get("status") in (STATUS_CONVERTED, STATUS_PARTIALLY_CONVERTED):
+        if record.get("tax_invoice_number") != tax_invoice_number:
+            frappe.throw(
+                _("The Sales Invoice {0} was already recognized with the tax invoice {1}.").format(
+                    sales_invoice, record.get("tax_invoice_number")
+                ),
+                title=_("Output VAT Undue"),
+            )
+        if flt(field_value(record, "recognized_vat_amount") or 0, the_precision) == amount:
+            # The same event with the same amount: nothing changes.
+            return record
+        # The same event with a corrected amount: the row is written below.
 
     if record.get("status") == STATUS_CANCELLED:
         frappe.throw(
@@ -221,19 +261,17 @@ def convert_to_output_vat(
             title=_("Output VAT Undue"),
         )
 
+    the_remaining = flt(the_vat - amount, the_precision)
+    the_status = STATUS_CONVERTED if the_remaining <= 0 else STATUS_PARTIALLY_CONVERTED
+
     record.set("tax_invoice_number", tax_invoice_number)
     record.set("tax_invoice_date", tax_invoice_date)
     record.set("converted_date", getdate())
     record.set("converted_by", frappe.session.user)
-    record.set("status", STATUS_CONVERTED)
+    record.set("status", the_status)
 
-    amount = (
-        flt(recognized_amount)
-        if recognized_amount is not None
-        else flt(str(record.get("vat_amount") or 0))
-    )
     record.set("recognized_vat_amount", amount)
-    record.set("remaining_vat_amount", 0)
+    record.set("remaining_vat_amount", the_remaining)
     record.save(ignore_permissions=True)
     return record
 

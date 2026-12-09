@@ -18,19 +18,37 @@ from print_designer.utils.number_to_words_fields import (
 )
 
 
+def the_language_of_the_request_is_a_choice() -> bool:
+    """Whether the language of the request is a choice of the user.
+
+    The Desk print view sends the language of its sidebar as the ``_lang``
+    parameter.  That value is the language of the session until the user
+    picks another language in the sidebar, and the sidebar marks its own
+    choice with the ``_lang_explicit`` parameter.
+
+    The default of the Print Format wins over an inherited language, and it
+    loses against a language that the user chose.
+    """
+    the_value = frappe.form_dict.get("_lang_explicit")
+    return str(the_value).strip().lower() in ("1", "true", "yes")
+
+
 def get_effective_language(print_format_name=None, doc=None):
     """
     Get the effective language for PDF generation with proper priority:
 
-    1. Print Format ``default_print_language`` (or legacy ``language``) —
+    1. A language that the user chose in the sidebar — the choice of the
+       user wins over everything else, also when the chosen language is the
+       language of the session.
+    2. Print Format ``default_print_language`` (or legacy ``language``) —
        the designer's explicit intent for this Print Format wins over the
        Desk's auto-injected ``_lang`` URL parameter, so a Print Format
        configured for Thai will print in Thai even when the user's session
        language is English.
-    2. ``_lang`` URL parameter — useful when a user explicitly picks a
-       different language at print time.
-    3. ``frappe.local.lang`` — the current session language.
-    4. ``"th"`` — final fallback for this Thai-first deployment.
+    3. ``_lang`` URL parameter — the language of the sidebar, when it is not
+       the language of the session.
+    4. ``frappe.local.lang`` — the current session language.
+    5. ``"th"`` — final fallback for this Thai-first deployment.
     """
     print(f"[DEBUG] get_effective_language called with print_format_name: {print_format_name}")
 
@@ -54,6 +72,7 @@ def get_effective_language(print_format_name=None, doc=None):
         explicit_language=frappe.form_dict.get("_lang"),
         document_language=document_language,
         user_language=preferred_language,
+        explicit_language_is_a_choice=the_language_of_the_request_is_a_choice(),
     )
 
 

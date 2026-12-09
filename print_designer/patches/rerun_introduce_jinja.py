@@ -1,4 +1,3 @@
-import frappe
 
 from print_designer.patches.patch_utils import patch_formats
 
@@ -8,12 +7,12 @@ def execute():
 
 	def element_callback(el):
 		if el.get("type") == "text" and not el.get("isDynamic"):
-			if not "parseJinja" in el:
+			if "parseJinja" not in el:
 				el["parseJinja"] = False
 
 	def dynamic_content_callback(el):
 		if el.get("is_static", False):
-			if not "parseJinja" in el:
+			if "parseJinja" not in el:
 				el["parseJinja"] = False
 
 	patch_formats(

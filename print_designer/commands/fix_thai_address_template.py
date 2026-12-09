@@ -28,15 +28,17 @@ Example Overseas output:
     United States
 """
 
+from typing import Any, cast
+
 import frappe
 
 
 def execute():
     """Update Thailand Address Template to include Thai labels with country condition."""
-    
+
     site = frappe.local.site
     print(f"📍 Fixing Thailand Address Template for site: {site}")
-    
+
     # Check if Thailand template exists
     if not frappe.db.exists("Address Template", "Thailand"):
         print("❌ Thailand Address Template not found.")
@@ -44,21 +46,23 @@ def execute():
         create_thailand_template()
     else:
         update_thailand_template()
-    
+
     print("\n✅ Thailand Address Template fix completed!")
-    
+
     # Show example
     show_example()
 
 
 def create_thailand_template():
     """Create new Thailand Address Template."""
-    doc = frappe.get_doc({
-        "doctype": "Address Template",
-        "name": "Thailand",
-        "country": "Thailand",
-        "template": get_thai_address_template(),
-    })
+    doc = frappe.get_doc(
+        {
+            "doctype": "Address Template",
+            "name": "Thailand",
+            "country": "Thailand",
+            "template": get_thai_address_template(),
+        }
+    )
     doc.insert(ignore_permissions=True)
     frappe.db.commit()
     print("   Created new Thailand Address Template")
@@ -66,7 +70,7 @@ def create_thailand_template():
 
 def update_thailand_template():
     """Update existing Thailand Address Template."""
-    doc = frappe.get_doc("Address Template", "Thailand")
+    doc = cast("Any", frappe.get_doc("Address Template", "Thailand"))
     doc.template = get_thai_address_template()
     doc.save()
     frappe.db.commit()

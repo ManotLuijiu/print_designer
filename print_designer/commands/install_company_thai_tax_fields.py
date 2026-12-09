@@ -5,6 +5,8 @@ Creates all Thai tax-related custom fields for Company doctype in the correct or
 This handles the missing WHT fields and adds the new VAT account fields.
 """
 
+from typing import Any, cast
+
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
@@ -282,10 +284,13 @@ def _fix_field_positioning():
 
     # Find the highest DocField idx for Company
     max_docfield_idx = (
-        frappe.db.sql(
-            """
+        cast(
+            "Any",
+            frappe.db.sql(
+                """
         SELECT MAX(idx) as max_idx FROM `tabDocField` WHERE parent = 'Company'
     """
+            ),
         )[0][0]
         or 0
     )
@@ -325,7 +330,7 @@ def _fix_field_positioning():
             frappe.db.set_value(
                 "Custom Field",
                 custom_field_name,
-                {"idx": current_idx, "insert_after": insert_after},
+                cast("Any", {"idx": current_idx, "insert_after": insert_after}),
             )
             current_idx += 1
 
@@ -352,9 +357,7 @@ def _setup_default_accounts():  # Commented out - Chart of Accounts is dynamic p
             if not frappe.db.get_value("Company", company.name, "default_wht_account"):
                 wht_account = _find_or_suggest_wht_account(company)
                 if wht_account:
-                    frappe.db.set_value(
-                        "Company", company.name, "default_wht_account", wht_account
-                    )
+                    frappe.db.set_value("Company", company.name, "default_wht_account", wht_account)
                     print(f"   ✓ Set default WHT account: {wht_account}")
 
             # Setup VAT accounts if not already set

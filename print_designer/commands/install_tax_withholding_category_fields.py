@@ -7,6 +7,8 @@ Adds Thai contract installment WHT flag to each WHT category.
 
 """
 
+from typing import cast
+
 import click
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
@@ -86,10 +88,10 @@ def uninstall_tax_withholding_category_fields():
                 "Custom Field", {"dt": "Tax Withholding Category", "fieldname": fieldname}
             )
             if custom_field:
-                frappe.delete_doc("Custom Field", custom_field, force=1)
+                frappe.delete_doc("Custom Field", cast("str", custom_field), force=True)
                 print(f"   ✓ Removed {fieldname}")
         frappe.db.commit()
-        print(f"✅ Tax Withholding Category custom fields removed!")
+        print("✅ Tax Withholding Category custom fields removed!")
         return True
     except Exception as e:
         frappe.db.rollback()

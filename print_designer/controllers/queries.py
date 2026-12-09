@@ -1,3 +1,5 @@
+from typing import Any, cast
+
 import frappe
 
 
@@ -13,14 +15,20 @@ def twc_search(doctype, txt, searchfield, start, page_len, filters):
     - description = category_name_en (English) shown as secondary text
     - value = name (saved when user selects)
     """
-    results = frappe.db.sql("""
+    results = cast(
+        "list[Any]",
+        frappe.db.sql(
+            """
         SELECT name, category_name, COALESCE(category_name_en, '') as category_name_en
         FROM `tabTax Withholding Category`
         WHERE (name LIKE %(txt)s
            OR category_name LIKE %(txt)s
            OR category_name_en LIKE %(txt)s)
         LIMIT %(page_len)s OFFSET %(start)s
-    """, {"txt": f"%{txt}%", "start": start, "page_len": page_len})
+    """,
+            {"txt": f"%{txt}%", "start": start, "page_len": page_len},
+        ),
+    )
 
     # Return tuples: (value, label, description)
     # label = category_name already contains "{thai_name} {rate}% (ภงด.x)"

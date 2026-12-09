@@ -8,6 +8,8 @@ Console Utilities for Print Designer
 Provides convenient database access and debugging functions for development
 """
 
+from typing import Any, cast
+
 import frappe
 from frappe import _
 
@@ -25,16 +27,16 @@ def execute_sql_query(query, values=None):
     """
     try:
         if values:
-            result = frappe.db.sql(query, values, as_dict=True)
+            result = cast("list[Any]", frappe.db.sql(query, values, as_dict=True))
         else:
-            result = frappe.db.sql(query, as_dict=True)
+            result = cast("list[Any]", frappe.db.sql(query, as_dict=True))
 
         print(f"Query executed successfully. Found {len(result)} records.")
 
         if result:
             # Print first few records for preview
             for i, row in enumerate(result[:5]):
-                print(f"Record {i+1}: {row}")
+                print(f"Record {i + 1}: {row}")
 
             if len(result) > 5:
                 print(f"... and {len(result) - 5} more records")
@@ -59,11 +61,14 @@ def check_custom_field(doctype, fieldname):
         dict: Field information or None
     """
     try:
-        field = frappe.db.get_value(
-            "Custom Field",
-            {"dt": doctype, "fieldname": fieldname},
-            ["name", "fieldtype", "label", "fetch_from", "hidden", "read_only"],
-            as_dict=True
+        field = cast(
+            "Any",
+            frappe.db.get_value(
+                "Custom Field",
+                {"dt": doctype, "fieldname": fieldname},
+                ["name", "fieldtype", "label", "fetch_from", "hidden", "read_only"],
+                as_dict=True,
+            ),
         )
 
         if field:
@@ -97,17 +102,16 @@ def fix_fetch_from_field(doctype, fieldname, new_fetch_from=None):
         bool: Success status
     """
     try:
-        field_name = frappe.db.get_value(
-            "Custom Field",
-            {"dt": doctype, "fieldname": fieldname},
-            "name"
+        field_name = cast(
+            "str",
+            frappe.db.get_value("Custom Field", {"dt": doctype, "fieldname": fieldname}, "name"),
         )
 
         if not field_name:
             print(f"❌ Field not found: {doctype}.{fieldname}")
             return False
 
-        field_doc = frappe.get_doc("Custom Field", field_name)
+        field_doc = cast("Any", frappe.get_doc("Custom Field", field_name))
         old_fetch_from = field_doc.fetch_from
         field_doc.fetch_from = new_fetch_from
         field_doc.save()
@@ -119,7 +123,9 @@ def fix_fetch_from_field(doctype, fieldname, new_fetch_from=None):
 
     except Exception as e:
         print(f"❌ Error fixing fetch_from: {str(e)}")
-        frappe.log_error(f"Error fixing fetch_from for {doctype}.{fieldname}: {str(e)}", "Console Utils")
+        frappe.log_error(
+            f"Error fixing fetch_from for {doctype}.{fieldname}: {str(e)}", "Console Utils"
+        )
         return False
 
 
@@ -139,7 +145,7 @@ def check_thai_tax_fields_status():
             "pd_custom_apply_withholding_tax",
             "pd_custom_vat_treatment",
             "pd_custom_subject_to_wht",
-            "pd_custom_net_total_after_wht"
+            "pd_custom_net_total_after_wht",
         ]
 
         print("\n📋 Payment Entry Fields:")
@@ -152,7 +158,7 @@ def check_thai_tax_fields_status():
         si_fields = [
             "pd_custom_subject_to_wht",
             "pd_custom_withholding_tax_amount",
-            "pd_custom_vat_treatment"
+            "pd_custom_vat_treatment",
         ]
 
         print("\n📋 Sales Invoice Fields:")
@@ -171,7 +177,7 @@ def check_thai_tax_fields_status():
             "payment_entry": pe_status,
             "sales_invoice": si_status,
             "total": total_fields,
-            "working": working_fields
+            "working": working_fields,
         }
 
     except Exception as e:
@@ -197,12 +203,14 @@ def console_execute(code):
     try:
         # Create a safe execution context
         context = {
-            'frappe': frappe,
-            'print': lambda *args: frappe.publish_realtime('console_output', {'output': ' '.join(map(str, args))}),
-            'execute_sql_query': execute_sql_query,
-            'check_custom_field': check_custom_field,
-            'fix_fetch_from_field': fix_fetch_from_field,
-            'check_thai_tax_fields_status': check_thai_tax_fields_status,
+            "frappe": frappe,
+            "print": lambda *args: frappe.publish_realtime(
+                "console_output", {"output": " ".join(map(str, args))}
+            ),
+            "execute_sql_query": execute_sql_query,
+            "check_custom_field": check_custom_field,
+            "fix_fetch_from_field": fix_fetch_from_field,
+            "check_thai_tax_fields_status": check_thai_tax_fields_status,
         }
 
         # Execute the code

@@ -1,6 +1,8 @@
 import frappe
 
-from print_designer.commands.install_payment_entry_fields import get_payment_entry_custom_fields_definition
+from print_designer.commands.install_payment_entry_fields import (
+    get_payment_entry_custom_fields_definition,
+)
 
 LEGACY_FIELDS = ("pd_custom_wht_section", "pd_custom_thai_tax_column_3", "pd_custom_thai_tax_column_4")
 

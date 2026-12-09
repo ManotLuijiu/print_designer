@@ -8,13 +8,11 @@ Provides dynamic CSS generation and application for typography settings.
 # Copyright (c) 2026, AWS Solution Ltd. and contributors
 # For license information, please see license.txt
 
-
-
 import os
+from typing import Any, cast
 
 import frappe
-from frappe import _
-from frappe.utils import get_site_path, now
+from frappe.utils import now
 
 # Font mappings for dynamic generation
 FONT_MAPPINGS = {
@@ -138,17 +136,11 @@ def get_current_typography_settings():
         global_defaults = frappe.get_single("Global Defaults")
 
         return {
-            "primary_font_family": global_defaults.get(
-                "primary_font_family", "Noto Sans Thai"
-            ),
-            "enable_thai_font_support": global_defaults.get(
-                "enable_thai_font_support", 1
-            ),
+            "primary_font_family": global_defaults.get("primary_font_family", "Noto Sans Thai"),
+            "enable_thai_font_support": global_defaults.get("enable_thai_font_support", 1),
             "custom_font_stack": global_defaults.get("custom_font_stack", ""),
             "custom_typography_css": global_defaults.get("custom_typography_css", ""),
-            "has_typography_override": bool(
-                global_defaults.get("custom_typography_css")
-            ),
+            "has_typography_override": bool(global_defaults.get("custom_typography_css")),
         }
 
     except Exception as e:
@@ -177,9 +169,7 @@ def reset_typography_to_default():
         if success:
             # Update Global Defaults
             global_defaults = frappe.get_single("Global Defaults")
-            global_defaults.db_set(
-                "primary_font_family", "Noto Sans Thai", update_modified=False
-            )
+            global_defaults.db_set("primary_font_family", "Noto Sans Thai", update_modified=False)
             global_defaults.db_set("enable_thai_font_support", 1, update_modified=False)
             global_defaults.db_set("custom_font_stack", "", update_modified=False)
 
@@ -279,9 +269,7 @@ def _write_typography_css(css_content):
     try:
         # Store the CSS content in Global Defaults for injection
         global_defaults = frappe.get_single("Global Defaults")
-        global_defaults.db_set(
-            "custom_typography_css", css_content, update_modified=False
-        )
+        global_defaults.db_set("custom_typography_css", css_content, update_modified=False)
 
         return True
 
@@ -346,10 +334,9 @@ def _update_global_defaults_cache():
     """
     try:
         # Clear cache for Global Defaults
-        frappe.cache().delete_keys("global_defaults")
+        cast("Any", frappe.cache).delete_keys("global_defaults")
 
         # Rebuild sys_defaults
-        from frappe.utils import get_defaults
 
         frappe.local.system_settings = None
         frappe.local.conf = None
@@ -373,9 +360,7 @@ def setup_default_typography():
                 global_defaults.db_set(
                     "primary_font_family", "Noto Sans Thai", update_modified=False
                 )
-                global_defaults.db_set(
-                    "enable_thai_font_support", 1, update_modified=False
-                )
+                global_defaults.db_set("enable_thai_font_support", 1, update_modified=False)
 
         # Apply default typography
         reset_typography_to_default()

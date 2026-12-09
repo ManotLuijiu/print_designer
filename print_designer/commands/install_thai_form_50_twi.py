@@ -1,11 +1,13 @@
 # File: print_designer/commands/install_thai_form_50_twi.py
 
-import os
 import json
+import os
+
 import click
 import frappe
 from frappe.commands import pass_context
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+from frappe.utils import now
 
 # Add this function to your main installation script:
 # File: print_designer/commands/install_thai_form_50_twi.py
@@ -20,13 +22,17 @@ def create_wht_reports():
     report_dir = frappe.get_app_path(
         "print_designer", "print_designer", "report", "wht_certificate_register"
     )
-    os.makedirs(report_dir, exist_ok=True)
+    # The installer writes its own files and must fail loudly: the exception is propagated unchanged.
+    try:
+        os.makedirs(report_dir, exist_ok=True)
 
-    # Create __init__.py
-    init_file = os.path.join(report_dir, "__init__.py")
-    if not os.path.exists(init_file):
-        with open(init_file, "w") as f:
-            f.write("")
+        # Create __init__.py
+        init_file = os.path.join(report_dir, "__init__.py")
+        if not os.path.exists(init_file):
+            with open(init_file, "w") as f:
+                f.write("")
+    except BaseException:
+        raise
 
     # Check if report already exists
     if frappe.db.exists("Report", "WHT Certificate Register"):
@@ -48,8 +54,12 @@ def create_wht_reports():
 }"""
 
     report_json_file = os.path.join(report_dir, "wht_certificate_register.json")
-    with open(report_json_file, "w", encoding="utf-8") as f:
-        f.write(report_json_content)
+    # The installer writes its own files and must fail loudly: the exception is propagated unchanged.
+    try:
+        with open(report_json_file, "w", encoding="utf-8") as f:
+            f.write(report_json_content)
+    except BaseException:
+        raise
 
     # Create Python script file
     python_script = '''# Copyright (c) 2024, Print Designer Team and contributors
@@ -337,8 +347,12 @@ def format_tax_id(tax_id):
 '''
 
     python_file = os.path.join(report_dir, "wht_certificate_register.py")
-    with open(python_file, "w", encoding="utf-8") as f:
-        f.write(python_script)
+    # The installer writes its own files and must fail loudly: the exception is propagated unchanged.
+    try:
+        with open(python_file, "w", encoding="utf-8") as f:
+            f.write(python_script)
+    except BaseException:
+        raise
 
     # Create JavaScript client file
     js_script = """// Copyright (c) 2024, Print Designer Team and contributors
@@ -500,8 +514,12 @@ function generate_batch_certificates(report) {
 """
 
     js_file = os.path.join(report_dir, "wht_certificate_register.js")
-    with open(js_file, "w", encoding="utf-8") as f:
-        f.write(js_script)
+    # The installer writes its own files and must fail loudly: the exception is propagated unchanged.
+    try:
+        with open(js_file, "w", encoding="utf-8") as f:
+            f.write(js_script)
+    except BaseException:
+        raise
 
     # Create the Report document
     try:
@@ -618,8 +636,8 @@ def create_child_doctype():
         "module": "Print Designer",
         "istable": 1,
         "autoname": "hash",
-        "creation": frappe.utils.now(),
-        "modified": frappe.utils.now(),
+        "creation": now(),
+        "modified": now(),
         "owner": "Administrator",
         "modified_by": "Administrator",
         "fields": [
@@ -999,9 +1017,7 @@ def create_jinja_print_format():
 
 def setup_utility_functions():
     """Setup utility functions file"""
-    utility_file_path = frappe.get_app_path(
-        "print_designer", "custom", "withholding_tax.py"
-    )
+    utility_file_path = frappe.get_app_path("print_designer", "custom", "withholding_tax.py")
 
     if os.path.exists(utility_file_path):
         click.echo("   ✓ Utility functions file already exists")
@@ -1662,9 +1678,7 @@ def show_installation_summary():
 
     click.echo("🔧 **File Locations Created:**")
     click.echo("   📁 print_designer/custom/withholding_tax.py")
-    click.echo(
-        "   📁 print_designer/print_designer/doctype/thai_withholding_tax_detail/"
-    )
+    click.echo("   📁 print_designer/print_designer/doctype/thai_withholding_tax_detail/")
     click.echo("   📄 Thai Form 50ทวิ - JSON Format (Print Designer)")
     click.echo("   📄 Thai Form 50ทวิ - Official Certificate (Jinja)")
     click.echo("")

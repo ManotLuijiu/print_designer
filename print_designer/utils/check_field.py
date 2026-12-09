@@ -4,6 +4,7 @@ Check if the custom field exists
 
 import frappe
 
+
 @frappe.whitelist()
 def check_custom_field():
     """Check if the add_comment_info field exists"""

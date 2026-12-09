@@ -18,10 +18,11 @@ Usage:
     bench execute print_designer.commands.install_twx_gross_amount_field.execute
 """
 
+from typing import cast
+
 import click
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
-
 
 TWX_CUSTOM_FIELDS = {
     "Tax Withholding Entry": [
@@ -60,8 +61,7 @@ def check_fields_exist():
     all_exist = True
     for fieldname in fields:
         exists = frappe.db.exists(
-            "Custom Field",
-            {"dt": "Tax Withholding Entry", "fieldname": fieldname}
+            "Custom Field", {"dt": "Tax Withholding Entry", "fieldname": fieldname}
         )
         status = "✓" if exists else "✗"
         print(f"  {status} {fieldname}: {'Installed' if exists else 'Missing'}")
@@ -84,7 +84,7 @@ def remove_twx_custom_fields():
     for field in fields:
         custom_field = frappe.db.exists("Custom Field", field)
         if custom_field:
-            frappe.delete_doc("Custom Field", custom_field, force=True)
+            frappe.delete_doc("Custom Field", cast("str", custom_field), force=True)
             print(f"  ✓ Removed {field['fieldname']}")
     frappe.clear_cache()
     print("✓ Tax Withholding Entry custom fields removed")

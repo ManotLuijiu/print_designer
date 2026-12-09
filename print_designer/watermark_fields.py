@@ -2,6 +2,8 @@
 # This file defines watermark text fields to be added to various DocTypes
 # Following the same pattern as signature_fields.py for consistency
 
+from typing import Any, cast
+
 WATERMARK_FIELDS = {
     # Sales Module - Transaction Documents
     "Sales Invoice": [
@@ -369,8 +371,11 @@ def uninstall_watermark_fields():
                 if frappe.db.exists("Custom Field", {"dt": doctype, "fieldname": fieldname}):
                     frappe.delete_doc(
                         "Custom Field",
-                        frappe.db.get_value(
-                            "Custom Field", {"dt": doctype, "fieldname": fieldname}, "name"
+                        cast(
+                            "Any",
+                            frappe.db.get_value(
+                                "Custom Field", {"dt": doctype, "fieldname": fieldname}, "name"
+                            ),
                         ),
                     )
 
@@ -410,7 +415,7 @@ def set_watermark_text_for_doc(doctype, docname, pd_custom_watermark_text):
 
     try:
         doc = frappe.get_doc(doctype, docname)
-        doc.pd_custom_watermark_text = pd_custom_watermark_text
+        doc.set("pd_custom_watermark_text", pd_custom_watermark_text)
         doc.save()
         return True
     except:

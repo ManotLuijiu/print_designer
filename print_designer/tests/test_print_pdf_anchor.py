@@ -12,6 +12,7 @@ import ast
 import re
 import unittest
 from pathlib import Path
+from typing import Any, cast
 
 PDF_PY = Path(__file__).parents[1] / "pdf.py"
 
@@ -89,7 +90,7 @@ class TestFooterAnchorInPdfPy(unittest.TestCase):
             flags=re.DOTALL,
         )
         self.assertIsNotNone(match, "could not isolate the body of _anchor_footer_to_bottom")
-        body = match.group("body")
+        body = cast("Any", match).group("body")
         self.assertNotIn(
             "wrapper_bottom",
             body,

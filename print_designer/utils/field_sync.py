@@ -3,7 +3,6 @@ Field Synchronization Utilities for Delivery Note QR System
 Ensures compatibility between legacy and standardized field names
 """
 
-import frappe
 
 def sync_delivery_note_fields(doc, method=None):
     """

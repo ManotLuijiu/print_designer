@@ -1,7 +1,9 @@
-import frappe
-from frappe import _
+import importlib
 
-from print_designer.signature_fields import get_signature_fields
+import frappe
+
+_signature_fields_module = importlib.import_module("print_designer.signature_fields")
+get_signature_fields = getattr(_signature_fields_module, "get_signature_fields")
 
 
 @frappe.whitelist()
@@ -76,7 +78,8 @@ def get_signature_fields_for_doctype_select(doctype):
             str: Options string for Select field
     """
     try:
-        from print_designer.signature_fields import get_signature_fields_for_doctype
+        module = importlib.import_module("print_designer.signature_fields")
+        get_signature_fields_for_doctype = getattr(module, "get_signature_fields_for_doctype")
 
         fields = get_signature_fields_for_doctype(doctype)
 
@@ -114,20 +117,17 @@ def parse_signature_field_mapping(field_mapping):
             field_mapping = field_mapping.split("|")[0]
 
         if "::" not in field_mapping:
-            return {
-                "error": "Invalid field mapping format. Expected 'DocType::fieldname'"
-            }
+            return {"error": "Invalid field mapping format. Expected 'DocType::fieldname'"}
 
         parts = field_mapping.split("::")
         if len(parts) != 2:
-            return {
-                "error": "Invalid field mapping format. Expected 'DocType::fieldname'"
-            }
+            return {"error": "Invalid field mapping format. Expected 'DocType::fieldname'"}
 
         doctype, fieldname = parts
 
         # Validate that this mapping exists in signature_fields.py
-        from print_designer.signature_fields import get_signature_fields_for_doctype
+        module = importlib.import_module("print_designer.signature_fields")
+        get_signature_fields_for_doctype = getattr(module, "get_signature_fields_for_doctype")
 
         available_fields = get_signature_fields_for_doctype(doctype)
         field_names = [f["fieldname"] for f in available_fields]
@@ -171,7 +171,8 @@ def get_signature_field_info(field_mapping):
         fieldname = parsed["fieldname"]
 
         # Get field definition
-        from print_designer.signature_fields import get_signature_fields_for_doctype
+        module = importlib.import_module("print_designer.signature_fields")
+        get_signature_fields_for_doctype = getattr(module, "get_signature_fields_for_doctype")
 
         fields = get_signature_fields_for_doctype(doctype)
         field_def = next((f for f in fields if f["fieldname"] == fieldname), None)
@@ -180,9 +181,7 @@ def get_signature_field_info(field_mapping):
             return {"error": f"Field definition not found for {field_mapping}"}
 
         # Check if field is installed
-        field_installed = frappe.db.exists(
-            "Custom Field", {"dt": doctype, "fieldname": fieldname}
-        )
+        field_installed = frappe.db.exists("Custom Field", {"dt": doctype, "fieldname": fieldname})
 
         return {
             "success": True,

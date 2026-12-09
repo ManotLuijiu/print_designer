@@ -25,7 +25,10 @@ Usage:
     render_pdf_response(pdf_bytes, "my_report.pdf")
 """
 
+from typing import Any, cast
+
 import frappe
+from frappe.utils import get_url
 from frappe.utils.weasyprint import import_weasyprint
 
 # Thai font CSS for local THSarabunNew fonts
@@ -93,10 +96,10 @@ def get_pdf_with_weasyprint(html, options=None):
     """
     try:
         # Import WeasyPrint classes using Frappe's helper
-        HTML, CSS = import_weasyprint()
+        HTML, CSS = cast("Any", import_weasyprint())
 
         # Use WeasyPrint to generate PDF directly
-        base_url = frappe.utils.get_url()
+        base_url = get_url()
         html_doc = HTML(string=html, base_url=base_url)
 
         # Build stylesheets list
@@ -113,7 +116,7 @@ def get_pdf_with_weasyprint(html, options=None):
             page_orientation = (
                 frappe.db.get_single_value("Print Settings", "page_orientation") or "Portrait"
             )
-        orientation = page_orientation.lower()  # WeasyPrint uses lowercase
+        orientation = cast("str", page_orientation).lower()  # WeasyPrint uses lowercase
         include_thai_fonts = options.get("include_thai_fonts", True)
         margin_top = options.get("margin_top", "15mm")
         margin_bottom = options.get("margin_bottom", "15mm")
@@ -226,10 +229,10 @@ def should_use_weasyprint():
         # Check if WeasyPrint is available using Frappe's helper
         from frappe.utils.weasyprint import import_weasyprint
 
-        HTML, CSS = import_weasyprint()
+        HTML, CSS = cast("Any", import_weasyprint())
 
         # Check Print Settings for PDF generation method
-        print_settings = frappe.get_single("Print Settings")
+        print_settings = cast("Any", frappe.get_single("Print Settings"))
 
         if hasattr(print_settings, "pdf_generation_method"):
             return print_settings.pdf_generation_method == "WeasyPrint"

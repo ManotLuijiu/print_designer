@@ -282,6 +282,10 @@ export const fetchDoc = async () => {
 				docname: currentDoc,
 				print_format: MainStore.printDesignName,
 				language: previewLanguage,
+				// A language that the user picked in the toolbar is a choice and
+				// wins over the default of the Print Format; a language that
+				// was read from the Print Format is not a choice.
+				language_is_explicit: MainStore.previewLanguageIsExplicit,
 			},
 		});
 		console.log(

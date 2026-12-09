@@ -8,10 +8,10 @@ implementing Thai tax preview section based on Sales Invoice field structure.
 Enhanced with validation, error handling, and comprehensive Thai tax integration.
 """
 
+from typing import cast
+
 import frappe
-from frappe import _
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
-from frappe.utils import cint, flt
 
 
 def migrate_wht_income_type_field(doctype):
@@ -647,7 +647,9 @@ def force_remove_depends_on_conditions():
 
                     if current_depends_on:
                         # Force remove the depends_on condition
-                        frappe.db.set_value("Custom Field", custom_field_name, "depends_on", "")
+                        frappe.db.set_value(
+                            "Custom Field", cast("str", custom_field_name), "depends_on", ""
+                        )
                         updated_count += 1
                         print(f"   ✅ Cleared depends_on for {fieldname}")
                     else:
@@ -692,7 +694,6 @@ def validate_payment_entry_fields_installation():
 
         # Create lookup for validation
         installed_lookup = {field["fieldname"]: field for field in installed_fields}
-        expected_lookup = {field["fieldname"]: field for field in expected_fields}
 
         # Validation checks
         missing_fields = []
@@ -735,7 +736,7 @@ def validate_payment_entry_fields_installation():
             print(f"❌ Missing fields: {missing_fields}")
 
         if field_mismatches:
-            print(f"⚠️  Field mismatches found:")
+            print("⚠️  Field mismatches found:")
             for mismatch in field_mismatches:
                 print(
                     f"   {mismatch['fieldname']}.{mismatch['property']}: expected='{mismatch['expected']}', installed='{mismatch['installed']}'"
@@ -787,9 +788,7 @@ def check_payment_entry_fields_status():
         if current_fields:
             print("\n📋 Current Field Order:")
             for i, field in enumerate(current_fields, 1):
-                insert_after = (
-                    f" | after: {field['insert_after']}" if field["insert_after"] else ""
-                )
+                insert_after = f" | after: {field['insert_after']}" if field["insert_after"] else ""
                 print(f"{i:2d}. {field['fieldname']:<45} | {field['fieldtype']:<15}{insert_after}")
         else:
             print("❌ No Payment Entry custom fields found")
@@ -939,9 +938,9 @@ def check_and_fix_depends_on_issues():
                 try:
                     # Update the Custom Field to remove depends_on
                     frappe.db.set_value("Custom Field", issue["name"], "depends_on", "")
-                    print(f'   ✅ Fixed {issue["fieldname"]} - removed depends_on condition')
+                    print(f"   ✅ Fixed {issue['fieldname']} - removed depends_on condition")
                 except Exception as e:
-                    print(f'   ❌ Error fixing {issue["fieldname"]}: {str(e)}')
+                    print(f"   ❌ Error fixing {issue['fieldname']}: {str(e)}")
 
             frappe.db.commit()
             print("✅ Database changes committed")

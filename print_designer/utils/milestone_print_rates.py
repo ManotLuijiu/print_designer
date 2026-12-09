@@ -6,7 +6,9 @@ from numbers import Real
 import frappe
 from frappe.utils import flt
 
-from print_designer.commands.install_milestone_invoice_item_fields import CONTRACT_RATE_BILLING_FIELD
+from print_designer.commands.install_milestone_invoice_item_fields import (
+    CONTRACT_RATE_BILLING_FIELD,
+)
 
 
 def get_milestone_contract_rates(invoice):

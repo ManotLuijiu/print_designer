@@ -6,8 +6,10 @@ Removes the obsolete pd_custom_has_thai_taxes field from Payment Entry DocType.
 This field is no longer used after refactoring field visibility to use depends_on conditions.
 """
 
-import frappe
+from typing import Any, cast
+
 import click
+import frappe
 
 
 def execute():
@@ -23,14 +25,13 @@ def cleanup_has_thai_taxes_field():
 
     try:
         # Step 1: Check if Custom Field record exists
-        custom_field_exists = frappe.db.exists("Custom Field", {
-            "dt": "Payment Entry",
-            "fieldname": "pd_custom_has_thai_taxes"
-        })
+        custom_field_exists = frappe.db.exists(
+            "Custom Field", {"dt": "Payment Entry", "fieldname": "pd_custom_has_thai_taxes"}
+        )
 
         if custom_field_exists:
             click.echo("📋 Found Custom Field record - removing...")
-            frappe.delete_doc("Custom Field", custom_field_exists)
+            frappe.delete_doc("Custom Field", cast("str", custom_field_exists))
             click.echo("✅ Custom Field record deleted")
         else:
             click.echo("📋 Custom Field record not found (already deleted)")
@@ -42,11 +43,17 @@ def cleanup_has_thai_taxes_field():
             click.echo("🗄️ Found database column - removing...")
 
             # Verify no records are using this field (safety check)
-            count = frappe.db.sql("""
+            count = cast(
+                "list[Any]",
+                frappe.db.sql(
+                    """
                 SELECT COUNT(*) as count
                 FROM `tabPayment Entry`
                 WHERE pd_custom_has_thai_taxes = 1
-            """, as_dict=True)[0].count
+            """,
+                    as_dict=True,
+                ),
+            )[0].count
 
             if count > 0:
                 click.echo(f"⚠️ WARNING: {count} Payment Entry records have this field set to 1")
@@ -73,7 +80,7 @@ def cleanup_has_thai_taxes_field():
         click.echo(f"❌ Error during cleanup: {str(e)}")
         frappe.log_error(
             message=f"Error cleaning up pd_custom_has_thai_taxes field: {str(e)}",
-            title="Field Cleanup Error"
+            title="Field Cleanup Error",
         )
 
 
@@ -85,14 +92,15 @@ def check_has_thai_taxes_field_status():
 
     try:
         # Check Custom Field record
-        custom_field_exists = frappe.db.exists("Custom Field", {
-            "dt": "Payment Entry",
-            "fieldname": "pd_custom_has_thai_taxes"
-        })
+        custom_field_exists = frappe.db.exists(
+            "Custom Field", {"dt": "Payment Entry", "fieldname": "pd_custom_has_thai_taxes"}
+        )
 
         if custom_field_exists:
             click.echo("📋 Custom Field record: ✅ EXISTS")
-            field_doc = frappe.get_doc("Custom Field", custom_field_exists)
+            field_doc = cast(
+                "Any", frappe.get_doc("Custom Field", cast("str", custom_field_exists))
+            )
             click.echo(f"   - Name: {field_doc.name}")
             click.echo(f"   - Label: {field_doc.label}")
             click.echo(f"   - Hidden: {field_doc.hidden}")
@@ -105,11 +113,17 @@ def check_has_thai_taxes_field_status():
             click.echo("🗄️ Database column: ✅ EXISTS")
 
             # Check usage
-            count = frappe.db.sql("""
+            count = cast(
+                "list[Any]",
+                frappe.db.sql(
+                    """
                 SELECT COUNT(*) as count
                 FROM `tabPayment Entry`
                 WHERE pd_custom_has_thai_taxes = 1
-            """, as_dict=True)[0].count
+            """,
+                    as_dict=True,
+                ),
+            )[0].count
 
             click.echo(f"📊 Records using field: {count}")
         else:

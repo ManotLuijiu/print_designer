@@ -20,6 +20,7 @@ The tests cover:
 """
 
 import unittest
+from typing import Any, cast
 from unittest.mock import patch
 
 import frappe
@@ -27,6 +28,7 @@ import frappe.utils
 from frappe.tests.utils import FrappeTestCase
 
 from print_designer.custom import output_vat_undue_tracking as tracking
+from print_designer.custom.document_fields import field_value
 from print_designer.custom.sales_invoice_tax_contract import (
     REASON_ALREADY_DUE,
     REASON_DEFERRED_SERVICE,
@@ -486,6 +488,100 @@ class TestTheLedgerOnTheSite(FrappeTestCase):
 
         with self.assertRaises(frappe.ValidationError):
             tracking.convert_to_output_vat(invoice.name, "TAX-0002")
+
+    def _row_with_vat(self, invoice, vat=100):
+        """The ledger row of the invoice with a known VAT.
+
+        The site resolves the VAT of an invoice itself, so the amount of the
+        VAT of this site may be zero.  The arithmetic of a partial
+        recognition needs a known amount, so the test writes one.
+        """
+        frappe.db.set_value(
+            "Output VAT Undue",
+            str(invoice.name),
+            cast(
+                Any,
+                {
+                    "vat_amount": vat,
+                    "recognized_vat_amount": 0,
+                    "remaining_vat_amount": vat,
+                },
+            ),
+            update_modified=False,
+        )
+        return frappe.get_doc("Output VAT Undue", str(invoice.name))
+
+    def test_a_partial_conversion_keeps_the_remaining_balance(self):
+        invoice = self._invoice()
+        the_vat = 100
+        self._row_with_vat(invoice, the_vat)
+
+        tracking.convert_to_output_vat(invoice.name, "TAX-0001", None, the_vat / 2)
+        row = frappe.get_doc("Output VAT Undue", str(invoice.name))
+
+        self.assertEqual(row.get("status"), tracking.STATUS_PARTIALLY_CONVERTED)
+        self.assertAlmostEqual(
+            frappe.utils.flt(field_value(row, "recognized_vat_amount")), the_vat / 2, places=2
+        )
+        self.assertAlmostEqual(
+            frappe.utils.flt(field_value(row, "remaining_vat_amount")), the_vat / 2, places=2
+        )
+        self.assertEqual(row.get("tax_invoice_number"), "TAX-0001")
+
+    def test_a_conversion_that_is_more_than_the_vat_is_refused(self):
+        invoice = self._invoice()
+        the_vat = 100
+        self._row_with_vat(invoice, the_vat)
+
+        with self.assertRaises(frappe.ValidationError):
+            tracking.convert_to_output_vat(invoice.name, "TAX-0001", None, the_vat + 1)
+
+    def test_a_negative_conversion_is_refused(self):
+        invoice = self._invoice()
+
+        with self.assertRaises(frappe.ValidationError):
+            tracking.convert_to_output_vat(invoice.name, "TAX-0001", None, -1)
+
+    def test_the_correction_of_the_same_event_keeps_the_number(self):
+        invoice = self._invoice()
+        the_vat = 100
+        self._row_with_vat(invoice, the_vat)
+
+        tracking.convert_to_output_vat(invoice.name, "TAX-0001", None, the_vat / 2)
+        tracking.convert_to_output_vat(invoice.name, "TAX-0001", None, the_vat)
+        row = frappe.get_doc("Output VAT Undue", str(invoice.name))
+
+        self.assertEqual(row.get("status"), tracking.STATUS_CONVERTED)
+        self.assertEqual(row.get("tax_invoice_number"), "TAX-0001")
+        self.assertAlmostEqual(
+            frappe.utils.flt(field_value(row, "recognized_vat_amount")), the_vat, places=2
+        )
+        self.assertAlmostEqual(
+            frappe.utils.flt(field_value(row, "remaining_vat_amount")), 0, places=2
+        )
+
+    def test_another_number_is_refused_on_a_partially_converted_row(self):
+        invoice = self._invoice()
+        the_vat = 100
+        self._row_with_vat(invoice, the_vat)
+
+        tracking.convert_to_output_vat(invoice.name, "TAX-0001", None, the_vat / 2)
+
+        with self.assertRaises(frappe.ValidationError):
+            tracking.convert_to_output_vat(invoice.name, "TAX-0002", None, the_vat)
+
+    def test_the_conversion_of_a_row_without_a_liability_is_refused(self):
+        invoice = self._invoice()
+        frappe.db.set_value(
+            "Output VAT Undue",
+            str(invoice.name),
+            "status",
+            tracking.STATUS_NOT_APPLICABLE,
+            update_modified=False,
+        )
+
+        with self.assertRaises(frappe.ValidationError):
+            tracking.convert_to_output_vat(invoice.name, "TAX-0001")
 
     def test_the_controller_delegates_to_the_tracker(self):
         from print_designer.print_designer.doctype.output_vat_undue import (

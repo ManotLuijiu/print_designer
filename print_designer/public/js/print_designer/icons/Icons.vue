@@ -311,6 +311,14 @@
 			<line x1="0" y1="8" x2="24" y2="8" stroke="var(--icon-stroke)" stroke-width="2" />
 			<line x1="0" y1="16" x2="24" y2="16" stroke="var(--icon-stroke)" stroke-width="2" />
 		</symbol>
+		<!-- Ruler Tool Icon -->
+		<symbol id="rulerTool" viewBox="0 0 24 24">
+			<rect x="1.5" y="8" width="21" height="8" rx="1" fill="none" stroke="var(--icon-stroke)" stroke-width="2" />
+			<line x1="6" y1="8" x2="6" y2="12" stroke="var(--icon-stroke)" stroke-width="2" stroke-linecap="round" />
+			<line x1="10" y1="8" x2="10" y2="11" stroke="var(--icon-stroke)" stroke-width="2" stroke-linecap="round" />
+			<line x1="14" y1="8" x2="14" y2="12" stroke="var(--icon-stroke)" stroke-width="2" stroke-linecap="round" />
+			<line x1="18" y1="8" x2="18" y2="11" stroke="var(--icon-stroke)" stroke-width="2" stroke-linecap="round" />
+		</symbol>
 		<!-- Watermark Tool Icon -->
 		<symbol id="watermarkTool" viewBox="0 0 24 24">
 			<!-- Water drop shape -->

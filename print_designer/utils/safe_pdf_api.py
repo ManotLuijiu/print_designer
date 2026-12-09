@@ -3,6 +3,9 @@ Safe PDF API for Print Designer
 Provides protected PDF generation endpoints that work regardless of third-party app conflicts
 """
 
+import importlib
+from typing import cast
+
 import frappe
 from frappe import get_print as original_get_print
 from frappe.translate import print_language
@@ -80,10 +83,10 @@ def safe_download_pdf(
             if pf_lang:
                 language = pf_lang
         elif "_lang" in kwargs:
-            language = kwargs["_lang"]
+            language = cast("str", kwargs["_lang"])
 
         # Use print_language context manager like the standard Frappe function
-        with print_language(language):
+        with print_language(cast("str", language)):
             # First try the safe_get_print function
             html = safe_get_print(
                 doctype=doctype,
@@ -243,10 +246,10 @@ def safe_get_print_html(
             if pf_lang:
                 language = pf_lang
         elif "_lang" in kwargs:
-            language = kwargs["_lang"]
+            language = cast("str", kwargs["_lang"])
 
         # Use print_language context manager like the standard Frappe function
-        with print_language(language):
+        with print_language(cast("str", language)):
             # Use the safe_get_print function
             html = safe_get_print(
                 doctype=doctype,
@@ -329,14 +332,14 @@ def get_pdf_generation_info():
 
     # Check for erpnext_thailand
     try:
-        import erpnext_thailand
+        erpnext_thailand = importlib.import_module("erpnext_thailand")
 
         info["erpnext_thailand_installed"] = True
         info["erpnext_thailand_version"] = getattr(erpnext_thailand, "__version__", "unknown")
 
         # Check if it's monkey patching frappe.get_print
         try:
-            import erpnext_thailand.custom.print_utils as thailand_print_utils
+            thailand_print_utils = importlib.import_module("erpnext_thailand.custom.print_utils")
 
             if hasattr(frappe, "get_print") and frappe.get_print == thailand_print_utils.get_print:
                 info["third_party_conflicts"].append(

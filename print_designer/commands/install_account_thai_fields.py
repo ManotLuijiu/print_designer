@@ -9,6 +9,8 @@ This module installs custom fields to enable Thai translation for Chart of Accou
 Supports automatic translation of common accounting terms and manual translation for custom accounts.
 """
 
+from typing import Any, cast
+
 import frappe
 from frappe import _
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
@@ -61,10 +63,13 @@ def _fix_account_field_positioning():
 
     # Find the highest DocField idx for Account
     max_docfield_idx = (
-        frappe.db.sql(
-            """
+        cast(
+            "list[Any]",
+            frappe.db.sql(
+                """
         SELECT MAX(idx) as max_idx FROM `tabDocField` WHERE parent = 'Account'
     """
+            ),
         )[0][0]
         or 0
     )
@@ -86,7 +91,7 @@ def _fix_account_field_positioning():
             frappe.db.set_value(
                 "Custom Field",
                 custom_field_name,
-                {"idx": current_idx, "insert_after": insert_after},
+                cast("Any", {"idx": current_idx, "insert_after": insert_after}),
             )
             current_idx += 1
 
@@ -283,7 +288,7 @@ def populate_common_thai_account_names():
                     frappe.db.set_value(
                         "Account",
                         account.name,
-                        {"account_name_th": thai_name, "auto_translate_thai": 1},
+                        cast("Any", {"account_name_th": thai_name, "auto_translate_thai": 1}),
                     )
                     accounts_updated += 1
                 except Exception as e:
@@ -393,11 +398,14 @@ def auto_populate_company_thai_accounts(company):
                 frappe.db.set_value(
                     "Account",
                     account.name,
-                    {
-                        "account_name_th": thai_name,
-                        "auto_translate_thai": 1,
-                        "thai_notes": "Auto-populated by Print Designer",
-                    },
+                    cast(
+                        "Any",
+                        {
+                            "account_name_th": thai_name,
+                            "auto_translate_thai": 1,
+                            "thai_notes": "Auto-populated by Print Designer",
+                        },
+                    ),
                 )
                 accounts_updated += 1
 
@@ -471,7 +479,7 @@ class ThaiAccountTranslationManager:
                 frappe.db.set_value(
                     "Account",
                     account.name,
-                    {"account_name_th": thai_name, "auto_translate_thai": 1},
+                    cast("Any", {"account_name_th": thai_name, "auto_translate_thai": 1}),
                 )
                 accounts_updated += 1
 

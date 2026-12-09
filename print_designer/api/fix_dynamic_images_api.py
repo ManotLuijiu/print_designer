@@ -1,6 +1,8 @@
 import importlib
+
 import frappe
 import frappe.utils.data
+
 # Copyright (c) 2026, AWS Solution Ltd. and contributors
 # For license information, please see license.txt
 
@@ -72,7 +74,9 @@ def run_diagnosis():
     
     # Check image fields API
     try:
-        from print_designer.print_designer.page.print_designer.print_designer import get_image_docfields
+        from print_designer.print_designer.page.print_designer.print_designer import (
+            get_image_docfields,
+        )
         image_fields = get_image_docfields()
         diagnosis["image_fields_count"] = len(image_fields)
         signature_fields = [

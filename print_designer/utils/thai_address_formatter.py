@@ -18,22 +18,24 @@ Or in Python:
     address_html = thai_address_display(address_name)
 """
 
+from typing import Any, cast
+
 import frappe
 
 
 def thai_address_display(address_name: str) -> str:
     """
     Get formatted Thai address with Thai labels (for Thailand) or default format.
-    
+
     Args:
         address_name: Name of the Address document
-        
+
     Returns:
         HTML formatted address string with Thai labels for Thailand addresses
     """
     if not address_name:
         return ""
-    
+
     addr = frappe.get_doc("Address", address_name)
     return thai_render_address(addr.as_dict())
 
@@ -41,7 +43,7 @@ def thai_address_display(address_name: str) -> str:
 def thai_render_address(address_dict: dict) -> str:
     """
     Render address dict with Thai administrative hierarchy and labels.
-    
+
     Output format (if country == "Thailand"):
         142/191 หมู่ 7
         ตำบล: กะทู้
@@ -49,34 +51,34 @@ def thai_render_address(address_dict: dict) -> str:
         จังหวัด: ภูเก็ต
         รหัสไปรษณีย์: 83120
         Thailand
-    
+
     Output format (if country != "Thailand"):
         123 Main Street
         Suite 100
         California
         90210
         United States
-    
+
     Args:
         address_dict: Dictionary with Address fields
-        
+
     Returns:
         HTML formatted address string with Thai labels (for Thailand) or default format
     """
     if not address_dict:
         return ""
-    
+
     is_thailand = address_dict.get("country") == "Thailand"
-    
+
     lines = []
-    
+
     # Address lines (no label)
     if address_dict.get("address_line1"):
         lines.append(address_dict["address_line1"])
-    
+
     if address_dict.get("address_line2"):
         lines.append(address_dict["address_line2"])
-    
+
     if is_thailand:
         # Thai format with labels
         if address_dict.get("city"):
@@ -97,11 +99,11 @@ def thai_render_address(address_dict: dict) -> str:
             lines.append(address_dict["state"])
         if address_dict.get("pincode"):
             lines.append(address_dict["pincode"])
-    
+
     # Country
     if address_dict.get("country"):
         lines.append(address_dict["country"])
-    
+
     # Contact info
     contact_parts = []
     if address_dict.get("phone"):
@@ -110,37 +112,37 @@ def thai_render_address(address_dict: dict) -> str:
         contact_parts.append(f"Fax: {address_dict['fax']}")
     if address_dict.get("email_id"):
         contact_parts.append(f"Email: {address_dict['email_id']}")
-    
+
     # Build HTML output
     html = "<br>".join(lines)
-    
+
     if contact_parts:
         html += "<br><br>" + "<br>".join(contact_parts)
-    
+
     return html
 
 
 def get_thai_address_components(address_name: str) -> dict:
     """
     Get address components as a dictionary with Thai labels.
-    
+
     Args:
         address_name: Name of the Address document
-        
+
     Returns:
         Dictionary with Thai labels and values
     """
     if not address_name:
         return {}
-    
-    addr = frappe.get_doc("Address", address_name)
-    
+
+    addr = cast("Any", frappe.get_doc("Address", address_name))
+
     return {
         "address_line1": addr.address_line1,
         "address_line2": addr.address_line2,
-        "tambon": addr.city,        # ตำบล
-        "amphoe": addr.county,     # อำเภอ
-        "province": addr.state,    # จังหวัด
+        "tambon": addr.city,  # ตำบล
+        "amphoe": addr.county,  # อำเภอ
+        "province": addr.state,  # จังหวัด
         "postal_code": addr.pincode,
         "country": addr.country,
         "phone": addr.phone,

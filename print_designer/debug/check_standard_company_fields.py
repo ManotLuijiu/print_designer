@@ -1,5 +1,6 @@
 import frappe
 
+
 def check_standard_company_fields():
     """Check the standard Company DocType fields to understand the original structure"""
     

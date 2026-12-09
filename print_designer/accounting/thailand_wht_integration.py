@@ -7,6 +7,8 @@ Debit Cash or Bank (97%)
      Credit Account Receivable (100%)
 """
 
+from typing import Any, cast
+
 import frappe
 from frappe import _
 from frappe.utils import flt
@@ -23,9 +25,7 @@ def process_payment_entry_wht(doc, method=None):
         return
 
     # Only for companies with Thailand service business enabled
-    company_wht_enabled = frappe.db.get_value(
-        "Company", doc.company, "thailand_service_business"
-    )
+    company_wht_enabled = frappe.db.get_value("Company", doc.company, "thailand_service_business")
     if not company_wht_enabled:
         return
 
@@ -73,9 +73,7 @@ def _calculate_wht_amounts(doc):
 
     # Set WHT account if not already set
     if not doc.wht_account:
-        doc.wht_account = frappe.db.get_value(
-            "Company", doc.company, "default_wht_account"
-        )
+        doc.wht_account = frappe.db.get_value("Company", doc.company, "default_wht_account")
 
 
 def _create_wht_accounting_entries(doc):
@@ -85,13 +83,11 @@ def _create_wht_accounting_entries(doc):
         return
 
     # Create a Journal Entry for the withholding tax
-    journal_entry = frappe.new_doc("Journal Entry")
+    journal_entry = cast("Any", frappe.new_doc("Journal Entry"))
     journal_entry.voucher_type = "Journal Entry"
     journal_entry.company = doc.company
     journal_entry.posting_date = doc.posting_date
-    journal_entry.user_remark = _("Withholding Tax for Payment Entry {0}").format(
-        doc.name
-    )
+    journal_entry.user_remark = _("Withholding Tax for Payment Entry {0}").format(doc.name)
     journal_entry.reference_type = "Payment Entry"
     journal_entry.reference_name = doc.name
 
@@ -199,9 +195,7 @@ def validate_payment_entry_wht(doc, method=None):
 
     if not has_wht_references:
         frappe.msgprint(
-            _(
-                "Warning: No sales invoices in this payment are marked as subject to withholding tax"
-            )
+            _("Warning: No sales invoices in this payment are marked as subject to withholding tax")
         )
 
 
@@ -232,8 +226,10 @@ def calculate_estimated_wht(base_amount, wht_rate=None, company=None):
     """Calculate estimated WHT amount for sales documents"""
     try:
         # Debug logging
-        print(f"DEBUG: Raw inputs - base_amount: {base_amount} (type: {type(base_amount)}), wht_rate: {wht_rate}, company: {company}")
-        
+        print(
+            f"DEBUG: Raw inputs - base_amount: {base_amount} (type: {type(base_amount)}), wht_rate: {wht_rate}, company: {company}"
+        )
+
         base_amount = flt(base_amount)
         print(f"DEBUG: Converted base_amount: {base_amount}")
 
@@ -243,7 +239,7 @@ def calculate_estimated_wht(base_amount, wht_rate=None, company=None):
             wht_rate = company_doc.get("default_wht_rate") or 3.0
             print(f"DEBUG: Got company WHT rate: {wht_rate}")
 
-        wht_rate = flt(wht_rate) if wht_rate else 3.0
+        wht_rate = flt(cast("Any", wht_rate)) if wht_rate else 3.0
         print(f"DEBUG: Final WHT rate: {wht_rate}")
 
         if base_amount <= 0:
@@ -269,7 +265,7 @@ def get_company_wht_rate(company):
             return 3.0
 
         company_doc = frappe.get_cached_doc("Company", company)
-        return flt(company_doc.get("default_wht_rate")) or 3.0
+        return flt(cast("Any", company_doc.get("default_wht_rate"))) or 3.0
 
     except Exception as e:
         frappe.log_error(f"Error getting company WHT rate: {str(e)}")
@@ -282,32 +278,34 @@ def calculate_net_total_after_wht(base_amount, company=None, vat_rate=7.0):
     try:
         base_amount = flt(base_amount)
         vat_rate = flt(vat_rate) if vat_rate else 7.0
-        
-        print(f"DEBUG: Net total calculation - base_amount: {base_amount}, vat_rate: {vat_rate}, company: {company}")
-        
+
+        print(
+            f"DEBUG: Net total calculation - base_amount: {base_amount}, vat_rate: {vat_rate}, company: {company}"
+        )
+
         if base_amount <= 0:
             return 0
-        
+
         # Get WHT rate from company settings
         wht_rate = 3.0  # default
         if company:
             company_doc = frappe.get_cached_doc("Company", company)
-            wht_rate = flt(company_doc.get("default_wht_rate")) or 3.0
-        
+            wht_rate = flt(cast("Any", company_doc.get("default_wht_rate"))) or 3.0
+
         print(f"DEBUG: Using WHT rate: {wht_rate}%")
-        
+
         # Calculate components
         vat_amount = (base_amount * vat_rate) / 100
         wht_amount = (base_amount * wht_rate) / 100
-        
+
         # Net total = base + VAT - WHT
         net_total = base_amount + vat_amount - wht_amount
-        
+
         result = flt(net_total, 2)
         print(f"DEBUG: base: {base_amount}, VAT: {vat_amount}, WHT: {wht_amount}, net: {result}")
-        
+
         return result
-        
+
     except Exception as e:
         print(f"ERROR: {str(e)}")
         frappe.log_error(f"Error calculating net total after WHT: {str(e)}")
@@ -319,7 +317,7 @@ def get_default_wht_account(company):
     """Get default WHT account for a company"""
     try:
         return frappe.db.get_value("Company", company, "default_wht_account")
-    except:
+    except BaseException:
         return None
 
 
@@ -328,9 +326,7 @@ def check_invoice_wht_status(reference_type, reference_name):
     """Check if a sales invoice is subject to WHT"""
     try:
         if reference_type == "Sales Invoice":
-            return frappe.db.get_value(
-                "Sales Invoice", reference_name, "pd_custom_subject_to_wht"
-            )
+            return frappe.db.get_value("Sales Invoice", reference_name, "pd_custom_subject_to_wht")
         return False
-    except:
+    except BaseException:
         return False

@@ -1,8 +1,11 @@
 import json
+from typing import Any, cast
 
 import frappe
 from frappe import _
 from frappe.utils import cint
+
+from print_designer.utils.errors import throw_always
 
 
 def get_context(context):
@@ -20,7 +23,7 @@ def get_context(context):
     trigger_print = cint(frappe.form_dict.get("trigger_print", 0))
 
     if not doctype or not name:
-        frappe.throw(_("Document type and name are required"))
+        throw_always(_("Document type and name are required"))
 
     # Get the document
     try:
@@ -34,7 +37,7 @@ def get_context(context):
         print_format = "Standard"
 
     try:
-        print_format_doc = frappe.get_doc("Print Format", print_format)
+        print_format_doc = cast("Any", frappe.get_doc("Print Format", print_format))
     except Exception:
         frappe.throw(_("Print format not found: {0}").format(print_format))
 
@@ -73,8 +76,8 @@ def get_context(context):
             doc=doc,
             print_format=print_format_doc,
             meta=doc.meta,
-            trigger_print=trigger_print,
-            no_letterhead=no_letterhead,
+            trigger_print=cast("bool", trigger_print),
+            no_letterhead=cast("bool", no_letterhead),
             letterhead=letterhead,
             settings=json.loads(settings) if settings else {},
         )
@@ -83,7 +86,7 @@ def get_context(context):
         css_content = get_print_designer_css(print_format_doc)
 
         # Enhance HTML for browser printing
-        enhanced_html = enhance_for_browser_printing(html_content, trigger_print)
+        enhanced_html = enhance_for_browser_printing(html_content, cast("bool", trigger_print))
 
     except Exception as e:
         frappe.log_error(f"Error generating Print Designer preview: {str(e)}")
@@ -102,9 +105,7 @@ def get_context(context):
             "no_letterhead": no_letterhead,
             "trigger_print": trigger_print,
             "lang": frappe.local.lang,
-            "layout_direction": "rtl"
-            if frappe.local.lang in ["ar", "he", "fa"]
-            else "ltr",
+            "layout_direction": "rtl" if frappe.local.lang in ["ar", "he", "fa"] else "ltr",
         }
     )
 

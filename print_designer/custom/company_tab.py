@@ -1,5 +1,7 @@
 # File: print_designer/custom/company_tab.py
 
+from typing import Any, cast
+
 import frappe
 
 
@@ -22,7 +24,7 @@ def create_company_stamps_signatures_tab():
             return False
 
         # Create the tab break custom field
-        custom_field = frappe.new_doc("Custom Field")
+        custom_field = cast("Any", frappe.new_doc("Custom Field"))
         custom_field.dt = "Company"
         custom_field.label = "Stamps & Signatures"
         custom_field.fieldname = "stamps_signatures_tab"
@@ -45,10 +47,13 @@ def remove_company_stamps_signatures_tab():
     """Remove the Stamps & Signatures tab from Company DocType"""
 
     try:
-        custom_field_name = frappe.db.get_value(
-            "Custom Field",
-            {"dt": "Company", "fieldname": "stamps_signatures_tab"},
-            "name",
+        custom_field_name = cast(
+            "Any",
+            frappe.db.get_value(
+                "Custom Field",
+                {"dt": "Company", "fieldname": "stamps_signatures_tab"},
+                "name",
+            ),
         )
 
         if custom_field_name:

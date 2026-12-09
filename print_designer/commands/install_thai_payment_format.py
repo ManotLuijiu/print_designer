@@ -2,8 +2,8 @@
 # For license information, please see license.txt
 
 
-import os
-import json
+from typing import cast
+
 import click
 import frappe
 from frappe.commands import pass_context
@@ -13,44 +13,45 @@ from frappe.commands import pass_context
 @pass_context
 def install_thai_payment_format(context):
     """Install Thai Tax Invoice format for Payment Entry"""
-    
+
     site = context.sites[0] if context.sites else None
     if not site:
         click.echo("Please specify a site using --site option")
         return
-    
+
     frappe.init(site=site)
     frappe.connect()
-    
+
     try:
         # Check if format already exists
         existing_format = frappe.db.exists("Print Format", "Payment Entry Thai Tax Invoice")
-        
+
         if existing_format:
             click.echo("♻️  Thai Payment format already exists. Updating...")
-            print_format = frappe.get_doc("Print Format", existing_format)
+            print_format = frappe.get_doc("Print Format", cast("str", existing_format))
         else:
             click.echo("🆕 Creating new Thai Payment format...")
             print_format = frappe.new_doc("Print Format")
             print_format.name = "Payment Entry Thai Tax Invoice"
-        
+
         # Set basic properties
-        print_format.update({
-            "doc_type": "Payment Entry",
-            "module": "Print Designer",
-            "print_designer": 1,
-            "disabled": 0,
-            "standard": "No",
-            "print_format_type": "Jinja",
-            "font": "Sarabun",
-            "font_size": 14,
-            "margin_top": 15,
-            "margin_bottom": 15,
-            "margin_left": 10,
-            "margin_right": 10,
-            "page_size": "A4",
-            "default_print_language": "th",
-            "css": """
+        print_format.update(
+            {
+                "doc_type": "Payment Entry",
+                "module": "Print Designer",
+                "print_designer": 1,
+                "disabled": 0,
+                "standard": "No",
+                "print_format_type": "Jinja",
+                "font": "Sarabun",
+                "font_size": 14,
+                "margin_top": 15,
+                "margin_bottom": 15,
+                "margin_left": 10,
+                "margin_right": 10,
+                "page_size": "A4",
+                "default_print_language": "th",
+                "css": """
 .print-format {
     font-family: 'Sarabun', sans-serif;
     font-size: 14px;
@@ -67,7 +68,7 @@ def install_thai_payment_format(context):
     }
 }
 """,
-            "html": """
+                "html": """
 {%- set invoice_items = [] -%}
 {%- set invoice_totals = {} -%}
 
@@ -228,9 +229,10 @@ def install_thai_payment_format(context):
     </div>
   </div>
 </div>
-"""
-        })
-        
+""",
+            }
+        )
+
         # Save the print format
         if existing_format:
             print_format.save()
@@ -238,9 +240,9 @@ def install_thai_payment_format(context):
         else:
             print_format.insert()
             click.echo("✅ Thai Payment format created successfully!")
-        
+
         frappe.db.commit()
-        
+
         # Instructions
         click.echo("\n📋 Next steps:")
         click.echo("1. Go to Payment Entry > Print > Select 'Payment Entry Thai Tax Invoice'")
@@ -251,7 +253,7 @@ def install_thai_payment_format(context):
         click.echo("   • Items from referenced invoices")
         click.echo("   • Tax compliance structure")
         click.echo("   • Signature areas")
-        
+
     except Exception as e:
         click.echo(f"❌ Error: {str(e)}")
         frappe.db.rollback()

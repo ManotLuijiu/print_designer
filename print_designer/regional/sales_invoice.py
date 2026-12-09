@@ -17,7 +17,6 @@ The legacy value "Standard VAT" is still understood as "VAT Due".
 """
 
 import frappe
-from frappe import _
 from frappe.utils import flt
 
 

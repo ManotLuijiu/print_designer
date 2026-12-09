@@ -2,6 +2,10 @@ import { useMainStore } from "../store/MainStore";
 import { useDraggable } from "./Draggable";
 import { useResizable } from "./Resizable";
 import { useDropZone } from "./DropZone";
+import {
+	updateTheAlignmentGuides,
+	clearTheAlignmentGuides,
+} from "./AlignmentGuides";
 import { watch, markRaw } from "vue";
 import interact from "@interactjs/interact";
 import {
@@ -23,7 +27,8 @@ export function useElement({ draggable = true, resizable = true }) {
 		element.index = index;
 		if (!DOMElement || element.DOMRef === DOMElement) return;
 		if (element.DOMRef) {
-			if (interact.isSet(element.DOMRef)) interact(element.DOMRef).unset();
+			if (interact.isSet(element.DOMRef))
+				interact(element.DOMRef).unset();
 			delete element.DOMRef.piniaElementRef;
 			if (element.type === "table") {
 				console.log("[TableSizing] Rebinding table DOM after render", {
@@ -45,7 +50,12 @@ export function useElement({ draggable = true, resizable = true }) {
 				bottomSnapEdge,
 			} = getSnapPointsAndEdges(element);
 			element.snapPoints = [rowSnapPoint, columnSnapPoint];
-			element.snapEdges = [leftSnapEdge, rightSnapEdge, topSnapEdge, bottomSnapEdge];
+			element.snapEdges = [
+				leftSnapEdge,
+				rightSnapEdge,
+				topSnapEdge,
+				bottomSnapEdge,
+			];
 			if (element.type == "rectangle" || element.type == "page") {
 				setDropZone(element);
 			}
@@ -68,7 +78,7 @@ export function useElement({ draggable = true, resizable = true }) {
 					}
 					draggable && setDraggable(element);
 					resizable && setResizable(element);
-				}
+				},
 			);
 			watch(
 				() => [MainStore.activeControl, MainStore.isAltKey],
@@ -80,7 +90,10 @@ export function useElement({ draggable = true, resizable = true }) {
 						}
 						if (!MainStore.isAltKey) {
 							element.isResizable = true;
-							if (element.type == "rectangle" || element.type == "page") {
+							if (
+								element.type == "rectangle" ||
+								element.type == "page"
+							) {
 								element.isDropZone = true;
 							}
 						} else {
@@ -92,25 +105,25 @@ export function useElement({ draggable = true, resizable = true }) {
 						element.isResizable = false;
 						element.isDropZone = false;
 					}
-				}
+				},
 			);
 			watch(
 				() => element?.isResizable,
 				() => {
 					element && changeResizable(element);
-				}
+				},
 			);
 			watch(
 				() => element?.isDraggable,
 				() => {
 					element && changeDraggable(element);
-				}
+				},
 			);
 			watch(
 				() => element?.isDropZone,
 				() => {
 					element && changeDropZone(element);
-				}
+				},
 			);
 		}
 	};
@@ -139,15 +152,26 @@ export function useElement({ draggable = true, resizable = true }) {
 					element.startX = (parseFloat(element.startX) || 0) + x;
 					element.startY = (parseFloat(element.startY) || 0) + y;
 				} else {
-					MainStore.getCurrentElementsValues.forEach((currentElement) => {
-						if (currentElement && currentElement.isDraggable) {
-							currentElement.pageX = (parseFloat(currentElement.pageX) || 0) + x;
-							currentElement.pageY = (parseFloat(currentElement.pageY) || 0) + y;
-							currentElement.startX = (parseFloat(currentElement.startX) || 0) + x;
-							currentElement.startY = (parseFloat(currentElement.startY) || 0) + y;
-						}
-					});
+					MainStore.getCurrentElementsValues.forEach(
+						(currentElement) => {
+							if (currentElement && currentElement.isDraggable) {
+								currentElement.pageX =
+									(parseFloat(currentElement.pageX) || 0) + x;
+								currentElement.pageY =
+									(parseFloat(currentElement.pageY) || 0) + y;
+								currentElement.startX =
+									(parseFloat(currentElement.startX) || 0) +
+									x;
+								currentElement.startY =
+									(parseFloat(currentElement.startY) || 0) +
+									y;
+							}
+						},
+					);
 				}
+				// The guides show where the element that is dragged aligns with
+				// another element of the same page.
+				updateTheAlignmentGuides(element);
 				e.stopImmediatePropagation();
 			},
 			dragStartListener: (e) => {
@@ -158,7 +182,8 @@ export function useElement({ draggable = true, resizable = true }) {
 				let offsetRect = MainStore.getCurrentElementsValues.reduce(
 					(offset, currentElement) => {
 						if (!currentElement) return offset;
-						let currentElementRect = currentElement.DOMRef.getBoundingClientRect();
+						let currentElementRect =
+							currentElement.DOMRef.getBoundingClientRect();
 						currentElementRect.left < offset.left &&
 							(offset.left = currentElementRect.left);
 						currentElementRect.top < offset.top &&
@@ -169,7 +194,7 @@ export function useElement({ draggable = true, resizable = true }) {
 							(offset.bottom = currentElementRect.bottom);
 						return offset;
 					},
-					{ left: 9999, top: 9999, right: 0, bottom: 0 }
+					{ left: 9999, top: 9999, right: 0, bottom: 0 },
 				);
 
 				let restrictRect = {
@@ -198,11 +223,19 @@ export function useElement({ draggable = true, resizable = true }) {
 					right: parentRect.right - restrictRect.right,
 					bottom: parentRect.bottom - restrictRect.bottom,
 				};
-				if (MainStore.mode == "editing" && element.parent.type == "page") {
+				if (
+					MainStore.mode == "editing" &&
+					element.parent.type == "page"
+				) {
 					restrictionRect.top += MainStore.page.headerHeight;
 					restrictionRect.bottom -= MainStore.page.footerHeight;
 				}
-				e.interactable.options.drag.modifiers[0].options.restriction = restrictionRect;
+				e.interactable.options.drag.modifiers[0].options.restriction =
+					restrictionRect;
+			},
+			dragStopListener: () => {
+				// No line stays on the page after the element was dropped.
+				clearTheAlignmentGuides();
 			},
 		});
 	};
@@ -223,16 +256,21 @@ export function useElement({ draggable = true, resizable = true }) {
 					right: parentRect.right,
 					bottom: parentRect.bottom,
 				};
-				if (MainStore.mode == "editing" && element.parent.type == "page") {
+				if (
+					MainStore.mode == "editing" &&
+					element.parent.type == "page"
+				) {
 					restrictionRect.top += MainStore.page.headerHeight;
 					restrictionRect.bottom -= MainStore.page.footerHeight;
 				}
-				e.interactable.options.resize.modifiers[0].options.outer = restrictionRect;
+				e.interactable.options.resize.modifiers[0].options.outer =
+					restrictionRect;
 				if (!element.childrens || !element.childrens.length) return;
 				let offsetRect = element.childrens.reduce(
 					(offset, currentElement) => {
 						if (!currentElement) return offset;
-						let currentElementRect = currentElement.DOMRef.getBoundingClientRect();
+						let currentElementRect =
+							currentElement.DOMRef.getBoundingClientRect();
 						currentElementRect.left < offset.left &&
 							(offset.left = currentElementRect.left);
 						currentElementRect.top < offset.top &&
@@ -243,7 +281,7 @@ export function useElement({ draggable = true, resizable = true }) {
 							(offset.bottom = currentElementRect.bottom);
 						return offset;
 					},
-					{ left: 9999, top: 9999, right: 0, bottom: 0 }
+					{ left: 9999, top: 9999, right: 0, bottom: 0 },
 				);
 				e.interactable.options.resize.modifiers[0].options.inner = {
 					top: offsetRect.top,
@@ -263,8 +301,12 @@ export function useElement({ draggable = true, resizable = true }) {
 				}
 				element.startX = (element.startX || 0) + e.deltaRect.left;
 				element.startY = (element.startY || 0) + e.deltaRect.top;
-				element.width = (element.width || 0) - e.deltaRect.left + e.deltaRect.right;
-				element.height = (element.height || 0) - e.deltaRect.top + e.deltaRect.bottom;
+				element.width =
+					(element.width || 0) - e.deltaRect.left + e.deltaRect.right;
+				element.height =
+					(element.height || 0) -
+					e.deltaRect.top +
+					e.deltaRect.bottom;
 				if (element.type == "rectangle" || element.type == "page") {
 					element.childrens &&
 						element.childrens.forEach((childEl) => {

@@ -1,7 +1,9 @@
-from typing import Dict
+from typing import Any, Dict, cast
 
 import frappe
 from frappe import _
+
+from print_designer.utils.errors import throw_always
 
 
 @frappe.whitelist()
@@ -71,7 +73,7 @@ def validate_watermark_settings(doc, method=None):
         frappe.throw(_("Validation error: {0}").format(str(e)))
 
 
-def get_watermark_settings():
+def get_watermark_settings() -> Any:
     """
     Return the Watermark Settings document (or None when it does not exist).
 
@@ -80,7 +82,7 @@ def get_watermark_settings():
     row named after the DocType and `exists(dt, dt)` always returns a value
     ("single always exists"). The record is looked up by its actual name.
     """
-    name = frappe.db.get_value("Watermark Settings", {}, "name")
+    name = cast("Any", frappe.db.get_value("Watermark Settings", {}, "name"))
     if not name:
         return None
 
@@ -94,14 +96,15 @@ def clear_watermark_cache(doc=None, method=None):
     """
     try:
         # Clear general watermark cache
-        frappe.cache().delete_key("watermark_settings")
-        frappe.cache().delete_key("watermark_templates")
+        cache = cast("Any", frappe.cache)
+        cache.delete_key("watermark_settings")
+        cache.delete_key("watermark_templates")
 
         # Clear print format specific caches
         if doc and doc.print_format_configs:
             for config in doc.print_format_configs:
                 cache_key = f"watermark_config_{config.print_format}"
-                frappe.cache().delete_key(cache_key)
+                cache.delete_key(cache_key)
 
         frappe.publish_realtime(
             "watermark_settings_updated",
@@ -120,7 +123,8 @@ def clear_format_watermark_cache(doc, method=None):
     try:
         if doc.name:
             cache_key = f"watermark_config_{doc.name}"
-            frappe.cache().delete_key(cache_key)
+            cache = cast("Any", frappe.cache)
+            cache.delete_key(cache_key)
     except Exception as e:
         frappe.log_error(f"Error clearing format cache: {str(e)}")
 
@@ -131,12 +135,13 @@ def get_cached_watermark_config(print_format):
     Get watermark config with caching for better performance
     """
     cache_key = f"watermark_config_{print_format}"
-    config = frappe.cache().get_value(cache_key)
+    cache = cast("Any", frappe.cache)
+    config = cache.get_value(cache_key)
 
     if config is None:
         config = get_watermark_config_for_print_format(print_format)
         # Cache for 1 hour
-        frappe.cache().set_value(cache_key, config, expires_in_sec=3600)
+        cache.set_value(cache_key, config, expires_in_sec=3600)
 
     return config
 
@@ -242,7 +247,7 @@ def get_watermark_template_config(template_name: str) -> Dict:
         # The watermark templates are child rows of the Watermark Settings, they
         # are stored with the template name and not with a document name.
         settings = get_watermark_settings()
-        template = None
+        template: Any = None
         if settings:
             for row in settings.watermark_templates:
                 if row.template_name == template_name:
@@ -250,7 +255,7 @@ def get_watermark_template_config(template_name: str) -> Dict:
                     break
 
         if template is None:
-            frappe.throw(_("Watermark Template '{0}' not found").format(template_name))
+            throw_always(_("Watermark Template '{0}' not found").format(template_name))
 
         # Get Print Settings fallback values
         ps = frappe.get_single("Print Settings")
@@ -275,7 +280,7 @@ def get_watermark_template_config(template_name: str) -> Dict:
         raise
     except Exception as e:
         frappe.log_error(f"Error getting template config: {str(e)}")
-        frappe.throw(_("Error retrieving template configuration"))
+        throw_always(_("Error retrieving template configuration"))
 
 
 @frappe.whitelist()
@@ -462,7 +467,7 @@ def migrate_legacy_watermark_settings():
         # Create or update Watermark Settings
         watermark_settings = get_watermark_settings()
         if not watermark_settings:
-            watermark_settings = frappe.new_doc("Watermark Settings")
+            watermark_settings = cast("Any", frappe.new_doc("Watermark Settings"))
             watermark_settings.insert(ignore_permissions=True)
 
         # Migrate global settings from custom fields if they exist
@@ -482,19 +487,19 @@ def migrate_legacy_watermark_settings():
                 migrated_any = True
                 # Map legacy field to new field
                 if field == "watermark_enabled":
-                    watermark_settings.enabled = print_settings.get(field)
+                    watermark_settings.set("enabled", print_settings.get(field))
                 elif field == "watermark_default_mode":
-                    watermark_settings.default_mode = print_settings.get(field)
+                    watermark_settings.set("default_mode", print_settings.get(field))
                 elif field == "watermark_font_size":
-                    watermark_settings.default_font_size = print_settings.get(field)
+                    watermark_settings.set("default_font_size", print_settings.get(field))
                 elif field == "watermark_position":
-                    watermark_settings.default_position = print_settings.get(field)
+                    watermark_settings.set("default_position", print_settings.get(field))
                 elif field == "watermark_font_family":
-                    watermark_settings.default_font_family = print_settings.get(field)
+                    watermark_settings.set("default_font_family", print_settings.get(field))
                 elif field == "watermark_color":
-                    watermark_settings.default_color = print_settings.get(field)
+                    watermark_settings.set("default_color", print_settings.get(field))
                 elif field == "watermark_opacity":
-                    watermark_settings.default_opacity = print_settings.get(field)
+                    watermark_settings.set("default_opacity", print_settings.get(field))
 
         if migrated_any:
             watermark_settings.save()
@@ -517,7 +522,7 @@ def cleanup_watermark_cache():
     Called by scheduler to clean up old watermark cache entries
     """
     try:
-        cache = frappe.cache()
+        cache = cast("Any", frappe.cache)
 
         # List of cache keys to clean up
         cache_keys_to_clean = ["watermark_settings", "watermark_templates"]

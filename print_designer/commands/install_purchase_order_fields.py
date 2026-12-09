@@ -1,5 +1,7 @@
 """Install Thai tax custom fields for Purchase Order DocType."""
 
+from typing import Any, cast
+
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
@@ -338,14 +340,12 @@ def check_purchase_order_fields():
         FROM `tabCustom Field`
         WHERE dt = 'Purchase Order'
         AND fieldname IN ({})
-    """.format(
-            ",".join(["%s"] * len(required_fields))
-        ),
+    """.format(",".join(["%s"] * len(required_fields))),
         required_fields,
         as_dict=True,
     )
 
-    existing_field_names = [f.fieldname for f in existing_fields]
+    existing_field_names = [f.fieldname for f in cast("list[Any]", existing_fields)]
     missing_fields = [f for f in required_fields if f not in existing_field_names]
 
     if missing_fields:

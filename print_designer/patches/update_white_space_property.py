@@ -1,3 +1,5 @@
+from typing import Any, cast
+
 import frappe
 
 
@@ -10,7 +12,7 @@ def execute():
         as_list=1,
     )
     for pf in print_formats:
-        settings = frappe.parse_json(pf[1])
+        settings = cast("Any", frappe.parse_json(pf[1]))
         if settings:
             gs = settings["globalStyles"]
             for type in ["staticText", "dynamicText", "rectangle", "image", "table"]:

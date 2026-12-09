@@ -1,5 +1,4 @@
 import frappe
-from frappe import _
 
 
 def execute():
@@ -11,7 +10,9 @@ def execute():
 		frappe.log("Starting Target Signature Field options fix...")
 		
 		# Import the fix function
-		from print_designer.commands.fix_target_signature_field import fix_signature_target_field_options
+		from print_designer.commands.fix_target_signature_field import (
+			fix_signature_target_field_options,
+		)
 		
 		# Execute the fix
 		result = fix_signature_target_field_options()

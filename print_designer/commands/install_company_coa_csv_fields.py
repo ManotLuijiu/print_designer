@@ -7,6 +7,8 @@ Adds custom fields to Company DocType for CSV-based Chart of Accounts import.
 Integrates with thai_business_suite CoA mapper if available.
 """
 
+from typing import Any, cast
+
 import frappe
 from frappe import _
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
@@ -116,15 +118,18 @@ def install_company_coa_csv_fields():
 
     # Add status field (common for both scenarios)
     custom_fields["Company"].append(
-        {
-            "fieldname": "pd_coa_import_status",
-            "label": _("CoA Import Status"),
-            "fieldtype": "Data",
-            "insert_after": "pd_coa_help",
-            "read_only": 1,
-            "depends_on": "eval:doc.pd_use_csv_coa",
-            "hidden": 1,  # Hidden by default, shown programmatically after import
-        }
+        cast(
+            "Any",
+            {
+                "fieldname": "pd_coa_import_status",
+                "label": _("CoA Import Status"),
+                "fieldtype": "Data",
+                "insert_after": "pd_coa_help",
+                "read_only": 1,
+                "depends_on": "eval:doc.pd_use_csv_coa",
+                "hidden": 1,  # Hidden by default, shown programmatically after import
+            },
+        )
     )
 
     # Create custom fields

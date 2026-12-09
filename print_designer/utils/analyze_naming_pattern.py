@@ -1,5 +1,6 @@
 import frappe
 
+
 def analyze_wht_certificate_naming():
 	"""Analyze current WHT Certificate naming pattern"""
 	# Get sample WHT Certificate names to understand the pattern
@@ -22,14 +23,14 @@ def analyze_wht_certificate_naming():
 		print(f'  - Prefix: {parts[0]}')
 		print(f'  - Year-Month: {parts[1]}')
 		print(f'  - Sequential: {parts[2]}')
-		print(f'  - Format: PREFIX-YYMM-NNNNN')
+		print('  - Format: PREFIX-YYMM-NNNNN')
 
 		# Extract YYMM for current period
 		current_yymm = parts[1]
-		print(f'\n🎯 Target PND3 Format:')
+		print('\n🎯 Target PND3 Format:')
 		print(f'  - Current WHT: WHTC-{current_yymm}-NNNNN')
 		print(f'  - New PND3: PND3-{current_yymm}-NNNNN')
-		print(f'  - Examples:')
+		print('  - Examples:')
 		print(f'    • PND3-{current_yymm}-00001 (first of month)')
 		print(f'    • PND3-{current_yymm}-00002 (second of month)')
 
@@ -47,7 +48,7 @@ def analyze_wht_certificate_naming():
 				new_yy = yy + 1
 			next_months.append(f"{new_yy:02d}{new_mm:02d}")
 
-		print(f'  - Next months reset examples:')
+		print('  - Next months reset examples:')
 		for next_yymm in next_months:
 			print(f'    • PND3-{next_yymm}-00001 (first of new month)')
 

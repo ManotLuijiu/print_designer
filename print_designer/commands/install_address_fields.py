@@ -14,8 +14,9 @@ Labels:
   - state   → Province (จังหวัด)
 """
 
-import frappe
+from typing import Any, cast
 
+import frappe
 
 # ─── Conditional Client Script (for non-Thai countries) ──────────────────
 # Property Setters are static — they can't switch based on form values.
@@ -24,7 +25,7 @@ import frappe
 # form load + on country change.
 CONDITIONAL_SCRIPT_NAME = "Thai Address Field Labels (conditional)"
 
-CONDITIONAL_SCRIPT_SOURCE = '''
+CONDITIONAL_SCRIPT_SOURCE = """
 frappe.ui.form.on("Address", {
     refresh(frm) {
         apply_thai_address_labels(frm);
@@ -55,7 +56,7 @@ function apply_thai_address_labels(frm) {
         frm.refresh_field(fieldname);
     }
 }
-'''
+"""
 
 
 def install_address_field_conditional_script():
@@ -68,7 +69,7 @@ def install_address_field_conditional_script():
     """
     existing = frappe.db.exists("Client Script", CONDITIONAL_SCRIPT_NAME)
     if existing:
-        doc = frappe.get_doc("Client Script", existing)
+        doc = cast("Any", frappe.get_doc("Client Script", cast("str", existing)))
         doc.dt = "Address"
         doc.enabled = 1
         doc.script = CONDITIONAL_SCRIPT_SOURCE
@@ -77,7 +78,7 @@ def install_address_field_conditional_script():
         print("   ✓ Updated Client Script 'Thai Address Field Labels (conditional)'")
         return
 
-    doc = frappe.new_doc("Client Script")
+    doc = cast("Any", frappe.new_doc("Client Script"))
     doc.name = CONDITIONAL_SCRIPT_NAME
     doc.dt = "Address"
     doc.enabled = 1
@@ -113,7 +114,7 @@ def _set_property_setter(doctype, fieldname, property_name, value, property_type
     )
 
     if existing:
-        frappe.db.set_value("Property Setter", existing, "value", value)
+        frappe.db.set_value("Property Setter", cast("str", existing), "value", value)
         print(f"   ✓ Updated {doctype}.{fieldname}.{property_name} = '{value}'")
     else:
         make_property_setter(
@@ -171,15 +172,18 @@ def check_address_fields():
 
     all_present = True
     for fieldname, expected_label in overrides:
-        ps = frappe.db.get_value(
-            "Property Setter",
-            {
-                "doc_type": "Address",
-                "field_name": fieldname,
-                "property": "label",
-            },
-            ["name", "value"],
-            as_dict=True,
+        ps = cast(
+            "Any",
+            frappe.db.get_value(
+                "Property Setter",
+                {
+                    "doc_type": "Address",
+                    "field_name": fieldname,
+                    "property": "label",
+                },
+                ["name", "value"],
+                as_dict=True,
+            ),
         )
 
         if ps:
@@ -198,6 +202,7 @@ def check_address_fields():
         print("❌ Some Address field label overrides need attention.")
         return False
 
+
 def remove_address_fields():
     """Remove Address field label overrides (called from before_uninstall).
 
@@ -212,14 +217,17 @@ def remove_address_fields():
     overrides = ("city", "county", "state")
 
     for fieldname in overrides:
-        ps_name = frappe.db.get_value(
-            "Property Setter",
-            {
-                "doc_type": "Address",
-                "field_name": fieldname,
-                "property": "label",
-            },
-            "name",
+        ps_name = cast(
+            "str",
+            frappe.db.get_value(
+                "Property Setter",
+                {
+                    "doc_type": "Address",
+                    "field_name": fieldname,
+                    "property": "label",
+                },
+                "name",
+            ),
         )
         if ps_name:
             frappe.delete_doc("Property Setter", ps_name, ignore_permissions=True)

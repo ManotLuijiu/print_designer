@@ -38,15 +38,15 @@ def execute():
         
         frappe.db.commit()
         
-        print(f"\n✅ Chrome Removal Complete:")
+        print("\n✅ Chrome Removal Complete:")
         print(f"   • Found {chrome_count} formats using chrome PDF generator")
         print(f"   • Successfully updated {updated_count} Print Designer formats to use wkhtmltopdf")
-        print(f"   • Chrome PDF generator references removed from all Print Designer formats")
+        print("   • Chrome PDF generator references removed from all Print Designer formats")
         
         if chrome_count > 0:
             print(f"\n🚀 All {chrome_count} chrome-based Print Designer formats now use wkhtmltopdf")
         else:
-            print(f"\n✓ No chrome PDF generators found - all Print Designer formats verified")
+            print("\n✓ No chrome PDF generators found - all Print Designer formats verified")
             
     except Exception as e:
         print(f"❌ Error updating Print Designer formats: {str(e)}")

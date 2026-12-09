@@ -4,31 +4,35 @@ Enhanced Sales Invoice Retention with Default Rate
 Backend handler for retention field calculations using company default rates.
 """
 
+from typing import Any, cast
+
 import frappe
-from frappe import _
 
 
 def install_enhanced_retention_client_script():
     """Install enhanced client script for retention field visibility and default rate."""
-    
+
     try:
         # Check if client script already exists
-        existing_script = frappe.db.exists("Client Script", {
-            "dt": "Sales Invoice",
-            "name": ["like", "%Retention%"]
-        })
-        
+        existing_script = cast(
+            "Any",
+            frappe.db.exists(
+                "Client Script", {"dt": "Sales Invoice", "name": ["like", "%Retention%"]}
+            ),
+        )
+
         if existing_script:
             frappe.delete_doc("Client Script", existing_script)
-        
+
         # Create new client script for Sales Invoice
-        client_script = frappe.get_doc({
-            "doctype": "Client Script",
-            "name": "Sales Invoice Retention with Default Rate",
-            "dt": "Sales Invoice",
-            "view": "Form",
-            "enabled": 1,
-            "script": """
+        client_script = frappe.get_doc(
+            {
+                "doctype": "Client Script",
+                "name": "Sales Invoice Retention with Default Rate",
+                "dt": "Sales Invoice",
+                "view": "Form",
+                "enabled": 1,
+                "script": """
 // Enhanced client script for retention fields with default rate
 frappe.ui.form.on('Sales Invoice', {
     setup: function(frm) {
@@ -119,13 +123,14 @@ function calculate_retention_amount(frm) {
         frm.set_value('pd_custom_retention_amount', 0);
     }
 }
-"""
-        })
-        
+""",
+            }
+        )
+
         client_script.insert()
-        
+
         print(f"✅ Enhanced retention client script created: {client_script.name}")
-        
+
     except Exception as e:
         print(f"❌ Error installing enhanced retention client script: {str(e)}")
         raise
@@ -139,32 +144,42 @@ def calculate_retention_on_save(doc, method):
     """
     if not doc.company:
         return
-    
+
     # Single API call to get both construction_service and default_retention_rate
     # This prevents the API flooding issue from multiple separate calls
     try:
-        company_data = frappe.db.get_value("Company", doc.company, 
-            ["construction_service", "default_retention_rate"], as_dict=True)
-        
+        company_data = cast(
+            "Any",
+            frappe.db.get_value(
+                "Company",
+                doc.company,
+                ["construction_service", "default_retention_rate"],
+                as_dict=True,
+            ),
+        )
+
         if not company_data or not company_data.construction_service:
             # Clear retention fields if construction service is disabled
             doc.pd_custom_retention_pct = 0
             doc.pd_custom_retention_amount = 0
             return
-        
+
         # If retention percentage is not set, use company default
         if not doc.pd_custom_retention_pct and company_data.default_retention_rate:
             doc.pd_custom_retention_pct = company_data.default_retention_rate
-        
+
         # Calculate retention amount if retention percentage is set
         if doc.pd_custom_retention_pct and doc.base_net_total:
             retention_amount = (doc.base_net_total * doc.pd_custom_retention_pct) / 100
             doc.pd_custom_retention_amount = retention_amount
         else:
             doc.pd_custom_retention_amount = 0
-            
+
     except Exception as e:
-        frappe.log_error(f"Error calculating retention for Sales Invoice {doc.name}: {str(e)}", "Retention Calculation Error")
+        frappe.log_error(
+            f"Error calculating retention for Sales Invoice {doc.name}: {str(e)}",
+            "Retention Calculation Error",
+        )
         # Fallback: clear retention fields on error
         doc.pd_custom_retention_pct = 0
         doc.pd_custom_retention_amount = 0

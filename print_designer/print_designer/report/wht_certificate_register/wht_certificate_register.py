@@ -1,8 +1,11 @@
 # File: print_designer/print_designer/report/wht_certificate_register/wht_certificate_register.py
 
+from datetime import date
+from typing import Any, cast
+
 import frappe
 from frappe import _
-from frappe.utils import getdate, formatdate, flt
+from frappe.utils import flt, getdate
 
 
 def execute(filters=None):
@@ -30,7 +33,9 @@ def validate_filters(filters):
     if not filters.get("to_date"):
         frappe.throw(_("To Date is required"))
 
-    if getdate(filters.get("from_date")) > getdate(filters.get("to_date")):
+    if cast("date", getdate(filters.get("from_date"))) > cast(
+        "date", getdate(filters.get("to_date"))
+    ):
         frappe.throw(_("From Date cannot be greater than To Date"))
 
 
@@ -132,7 +137,7 @@ def get_data(filters):
         ORDER BY pe.posting_date DESC, pe.name
     """
 
-    data = frappe.db.sql(sql, filters, as_dict=1)
+    data = cast("list[Any]", frappe.db.sql(sql, filters, as_dict=1))
 
     # Format data
     for row in data:
@@ -196,9 +201,7 @@ def get_chart_data(data):
         income_type_totals[income_type] += flt(row.tax_withheld)
 
         # Monthly breakdown
-        month_key = (
-            row.posting_date.strftime("%Y-%m") if row.posting_date else "Unknown"
-        )
+        month_key = row.posting_date.strftime("%Y-%m") if row.posting_date else "Unknown"
         if month_key not in monthly_totals:
             monthly_totals[month_key] = 0
         monthly_totals[month_key] += flt(row.tax_withheld)
@@ -231,9 +234,7 @@ def get_summary_data(data):
     submitted_count = len([row for row in data if row.status == "Submitted"])
     pending_count = len([row for row in data if row.status == "Pending"])
 
-    avg_tax_rate = (
-        (total_tax_withheld / total_amount_paid * 100) if total_amount_paid > 0 else 0
-    )
+    avg_tax_rate = (total_tax_withheld / total_amount_paid * 100) if total_amount_paid > 0 else 0
 
     return [
         {

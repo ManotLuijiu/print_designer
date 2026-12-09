@@ -1,9 +1,11 @@
+from typing import Any, cast
+
 import frappe
 
 
 def execute():
     """Fix signature badges width and count loading issues"""
-    
+
     # Updated CSS and HTML with proper badge styling and JavaScript
     updated_css = """
                 <div class="signature-management-panel">
@@ -193,14 +195,17 @@ def execute():
                 }
                 </script>
                 """
-    
+
     # Update Custom Field for Print Settings
     try:
-        custom_field_name = frappe.db.get_value("Custom Field", 
-            {"dt": "Print Settings", "fieldname": "signature_management_html"}, "name")
-        
+        custom_field_name = frappe.db.get_value(
+            "Custom Field",
+            {"dt": "Print Settings", "fieldname": "signature_management_html"},
+            "name",
+        )
+
         if custom_field_name:
-            cf = frappe.get_doc("Custom Field", custom_field_name)
+            cf = cast("Any", frappe.get_doc("Custom Field", cast("str", custom_field_name)))
             cf.options = updated_css
             cf.save()
             print(f"✅ Updated Custom Field with improved badges: {custom_field_name}")
@@ -208,6 +213,6 @@ def execute():
             print("❌ Custom Field not found for Print Settings")
     except Exception as e:
         print(f"Warning: Could not update Print Settings Custom Field: {e}")
-    
+
     frappe.db.commit()
     print("✅ Signature badges width and count loading improved")

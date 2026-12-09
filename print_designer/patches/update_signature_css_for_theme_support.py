@@ -1,9 +1,11 @@
+from typing import Any, cast
+
 import frappe
 
 
 def execute():
     """Update signature management CSS to support theme switching"""
-    
+
     # Updated CSS with theme support
     updated_css = """
                 <div class="signature-management-panel">
@@ -110,14 +112,17 @@ def execute():
                 }
                 </style>
                 """
-    
+
     # Update Custom Field for Print Settings
     try:
-        custom_field_name = frappe.db.get_value("Custom Field", 
-            {"dt": "Print Settings", "fieldname": "signature_management_html"}, "name")
-        
+        custom_field_name = frappe.db.get_value(
+            "Custom Field",
+            {"dt": "Print Settings", "fieldname": "signature_management_html"},
+            "name",
+        )
+
         if custom_field_name:
-            cf = frappe.get_doc("Custom Field", custom_field_name)
+            cf = cast("Any", frappe.get_doc("Custom Field", cast("str", custom_field_name)))
             cf.options = updated_css
             cf.save()
             print(f"✅ Updated Custom Field: {custom_field_name}")
@@ -125,14 +130,17 @@ def execute():
             print("❌ Custom Field not found for Print Settings")
     except Exception as e:
         print(f"Warning: Could not update Print Settings Custom Field: {e}")
-    
+
     # Also update Custom Field for Accounts Settings (if it still exists)
     try:
-        custom_field_name = frappe.db.get_value("Custom Field", 
-            {"dt": "Accounts Settings", "fieldname": "signature_management_html"}, "name")
-        
+        custom_field_name = frappe.db.get_value(
+            "Custom Field",
+            {"dt": "Accounts Settings", "fieldname": "signature_management_html"},
+            "name",
+        )
+
         if custom_field_name:
-            cf = frappe.get_doc("Custom Field", custom_field_name)
+            cf = cast("Any", frappe.get_doc("Custom Field", cast("str", custom_field_name)))
             cf.options = updated_css
             cf.save()
             print(f"✅ Updated Custom Field: {custom_field_name}")
@@ -140,6 +148,6 @@ def execute():
             print("ℹ️  Custom Field not found for Accounts Settings (expected)")
     except Exception as e:
         print(f"Info: Accounts Settings Custom Field not found or already removed: {e}")
-    
+
     frappe.db.commit()
     print("✅ Signature management CSS updated with theme support")

@@ -1,4 +1,3 @@
-import frappe
 
 from print_designer.patches.patch_utils import patch_formats
 

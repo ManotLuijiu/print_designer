@@ -1,6 +1,7 @@
-import frappe
 import json
-import os
+
+import frappe
+
 
 def compare_quotation_fields():
     """Compare Quotation custom fields between database and fixtures"""
@@ -41,12 +42,12 @@ def compare_quotation_fields():
         print(f"Missing in Fixtures: {len(missing_in_fixtures)}")
         
         if missing_in_db:
-            print(f"\nFields in fixtures but NOT in database:")
+            print("\nFields in fixtures but NOT in database:")
             for field in sorted(missing_in_db):
                 print(f"  ❌ {field}")
         
         if missing_in_fixtures:
-            print(f"\nFields in database but NOT in fixtures:")
+            print("\nFields in database but NOT in fixtures:")
             for field in sorted(missing_in_fixtures):
                 print(f"  ⚠️  {field}")
         
@@ -54,7 +55,7 @@ def compare_quotation_fields():
         db_lookup = {field['fieldname']: field for field in db_fields}
         fixture_lookup = {field['fieldname']: field for field in fixture_fields}
         
-        print(f"\n=== PROPERTY DIFFERENCES ===")
+        print("\n=== PROPERTY DIFFERENCES ===")
         differences_found = False
         for fieldname in sorted(common_fields):
             db_field = db_lookup[fieldname]
@@ -79,7 +80,7 @@ def compare_quotation_fields():
         if not differences_found:
             print("✅ All common fields have matching properties!")
         
-        print(f"\n=== CURRENT FIELD ORDER (Database) ===")
+        print("\n=== CURRENT FIELD ORDER (Database) ===")
         for i, field in enumerate(db_fields, 1):
             depends = f" | depends: {field['depends_on'][:50]}..." if field['depends_on'] and len(field['depends_on']) > 50 else f" | depends: {field['depends_on']}" if field['depends_on'] else ""
             print(f"{i:2d}. {field['fieldname']:<35} | {field['fieldtype']:<15} | after: {field['insert_after']}{depends}")

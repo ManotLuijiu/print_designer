@@ -1,7 +1,6 @@
 import json
-from pathlib import Path
 import unittest
-
+from pathlib import Path
 
 PACKAGE_JSON = Path(__file__).parents[2] / "package.json"
 

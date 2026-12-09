@@ -21,6 +21,19 @@ PND_FORM_ITEMS = {
     "PND54 Form": "PND54 Items",
 }
 
+#: The status of a certificate that was not submitted yet.
+STATUS_DRAFT = "Draft"
+
+#: The status of a certificate that was submitted and issued.  The forms of
+#: the tax (PND1, PND3, PND53, PND54) and the generator of the certificates
+#: read the certificates of this status, so a submitted certificate has to
+#: carry it.
+STATUS_ISSUED = "Issued"
+
+#: The status of a certificate that was cancelled.  A cancelled certificate
+#: holds no tax any more.
+STATUS_CANCELLED = "Cancelled"
+
 
 class WithholdingTaxCertificate(Document):
     def validate(self):
@@ -45,6 +58,22 @@ class WithholdingTaxCertificate(Document):
             flt(total_base - total_wht, self.precision("net_payment_amount")),
         )
 
+    def on_submit(self):
+        """A submitted certificate is issued.
+
+        The status of the certificate follows the state of the document.  A
+        certificate that was still a draft when it was submitted becomes
+        `Issued`, the word that the forms of the tax and the generator of the
+        certificates read.  A state that the site set itself, for example
+        `Submitted to Revenue Dept`, is never taken back.
+
+        The write is a `db_set`, because Frappe writes the row before it runs
+        the post save methods: an assignment alone would be lost with the
+        save that submitted the certificate.
+        """
+        if field_text(self, "status") == STATUS_DRAFT:
+            self.db_set("status", STATUS_ISSUED)
+
     def on_cancel(self):
         """Remove PND form item and clear payment entry link when certificate is cancelled"""
         # Set flag to allow link to cancelled doc during save
@@ -66,6 +95,12 @@ class WithholdingTaxCertificate(Document):
             payment = frappe.get_doc("Payment Entry", pe_name)
             if get_issued_wht_certificate(payment) == self.name:
                 set_issued_wht_certificate(payment, None)
+
+        # A cancelled certificate holds no tax any more.  The write is a
+        # `db_set`, because Frappe writes the row before it runs the post save
+        # methods: an assignment alone would be lost with the save that
+        # cancelled the certificate.
+        self.db_set("status", STATUS_CANCELLED)
 
         # The clearing of the links belongs to the transaction of the caller.
         # A commit here would persist the half finished work of the caller and

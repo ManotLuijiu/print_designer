@@ -18,10 +18,11 @@ Usage:
     bench execute print_designer.commands.install_wht_account_child_fields.execute
 """
 
+from typing import cast
+
 import click
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
-
 
 WHT_ACCOUNT_CHILD_CUSTOM_FIELDS = {
     "Tax Withholding Account": [
@@ -60,8 +61,7 @@ def check_wht_account_child_fields():
     all_exist = True
     for fieldname in fields:
         exists = frappe.db.exists(
-            "Custom Field",
-            {"dt": "Tax Withholding Account", "fieldname": fieldname}
+            "Custom Field", {"dt": "Tax Withholding Account", "fieldname": fieldname}
         )
         status = "✓" if exists else "✗"
         print(f"  {status} {fieldname}: {'Installed' if exists else 'Missing'}")
@@ -84,7 +84,7 @@ def remove_wht_account_child_fields():
     for field in fields:
         custom_field = frappe.db.exists("Custom Field", field)
         if custom_field:
-            frappe.delete_doc("Custom Field", custom_field, force=True)
+            frappe.delete_doc("Custom Field", cast("str", custom_field), force=True)
             print(f"  ✓ Removed {field['fieldname']}")
     frappe.clear_cache()
     print("✓ Tax Withholding Account custom fields removed")

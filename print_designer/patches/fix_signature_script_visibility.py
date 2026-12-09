@@ -1,9 +1,11 @@
+from typing import Any, cast
+
 import frappe
 
 
 def execute():
     """Fix signature script visibility by removing JavaScript from HTML field and creating proper Client Script"""
-    
+
     # Updated HTML without JavaScript
     updated_html = """
                 <div class="signature-management-panel">
@@ -119,7 +121,7 @@ def execute():
                 }
                 </style>
                 """
-    
+
     # JavaScript for Client Script
     client_script_content = """
 frappe.ui.form.on('Print Settings', {
@@ -188,14 +190,17 @@ function load_signature_statistics() {
     });
 }
 """
-    
+
     # Update Custom Field for Print Settings (remove JavaScript from HTML)
     try:
-        custom_field_name = frappe.db.get_value("Custom Field", 
-            {"dt": "Print Settings", "fieldname": "signature_management_html"}, "name")
-        
+        custom_field_name = frappe.db.get_value(
+            "Custom Field",
+            {"dt": "Print Settings", "fieldname": "signature_management_html"},
+            "name",
+        )
+
         if custom_field_name:
-            cf = frappe.get_doc("Custom Field", custom_field_name)
+            cf = cast("Any", frappe.get_doc("Custom Field", cast("str", custom_field_name)))
             cf.options = updated_html
             cf.save()
             print(f"✅ Updated Custom Field HTML (removed JavaScript): {custom_field_name}")
@@ -203,30 +208,31 @@ function load_signature_statistics() {
             print("❌ Custom Field not found for Print Settings")
     except Exception as e:
         print(f"Warning: Could not update Print Settings Custom Field: {e}")
-    
+
     # Create or update Client Script for Print Settings signature functionality
     try:
         # Check if client script already exists
-        existing_scripts = frappe.get_all("Client Script", 
-            {"dt": "Print Settings", "script": ["like", "%signature%"]}, ["name"])
-        
+        existing_scripts = frappe.get_all(
+            "Client Script", {"dt": "Print Settings", "script": ["like", "%signature%"]}, ["name"]
+        )
+
         if existing_scripts:
             # Update existing script
             for script in existing_scripts:
-                cs = frappe.get_doc("Client Script", script.name)
+                cs = cast("Any", frappe.get_doc("Client Script", script.name))
                 cs.script = client_script_content
                 cs.save()
                 print(f"✅ Updated existing Client Script: {script.name}")
         else:
             # Create new client script
-            client_script = frappe.new_doc("Client Script")
+            client_script = cast("Any", frappe.new_doc("Client Script"))
             client_script.dt = "Print Settings"
             client_script.script = client_script_content
             client_script.enabled = 1
             client_script.insert()
-            print(f"✅ Created new Client Script for Print Settings signature functionality")
+            print("✅ Created new Client Script for Print Settings signature functionality")
     except Exception as e:
         print(f"Warning: Could not create/update Client Script: {e}")
-    
+
     frappe.db.commit()
     print("✅ Fixed signature script visibility - moved JavaScript to Client Script")

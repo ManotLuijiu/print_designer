@@ -83,9 +83,30 @@ export const useMainStore = defineStore("MainStore", {
 		isGridVisible: false,
 		isWatermarkPanelEnabled: false,
 		/**
+		 * @type {boolean} areRulersVisible - True when the rulers of the pages are shown.
+		 */
+		areRulersVisible: false,
+		/**
+		 * @type {{page: object, guides: Array}|null} alignmentGuides - The lines that
+		 * show where the element that is dragged aligns with another element of the
+		 * same page.  Null when no element is dragged.
+		 */
+		alignmentGuides: null,
+		/**
+		 * @type {{page: object, x: number, y: number}|null} pointerPosition - The
+		 * position of the pointer on a page, in the pixels of the screen.  It carries
+		 * the marker of the ruler.
+		 */
+		pointerPosition: null,
+		/**
 		 * @type {string|null} previewLanguage - Language for print preview (null = system default)
 		 */
 		previewLanguage: null,
+		/**
+		 * @type {boolean} previewLanguageIsExplicit - True when the user picked the
+		 * language of the preview; false when it was read from the Print Format.
+		 */
+		previewLanguageIsExplicit: false,
 		/**
 		 * @type {number} tableRenderKey - Counter to force table re-renders (e.g., when language changes)
 		 */

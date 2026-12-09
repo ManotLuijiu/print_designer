@@ -5,6 +5,7 @@
 import html
 import os
 import re
+from typing import Any, cast
 
 import frappe
 from frappe.translate import print_language
@@ -14,8 +15,8 @@ print("[DEBUG] printview_watermark.py module loaded!")
 
 
 def get_print_designer_html_for_browser(
-    doc,
-    print_format_doc,
+    doc: Any,
+    print_format_doc: Any,
     no_letterhead=None,
     letterhead=None,
     settings=None,
@@ -53,7 +54,7 @@ def get_print_designer_html_for_browser(
                 trigger_print=is_print_mode,
                 no_letterhead=no_letterhead,
                 letterhead=letterhead,
-                settings=frappe.parse_json(settings) if settings else {},
+                settings=cast("Any", frappe.parse_json(settings)) if settings else {},
             )
         except (BrokenPipeError, OSError, ConnectionError) as chrome_error:
             # If Chrome-related error occurs, fall back to simpler rendering
@@ -63,13 +64,16 @@ def get_print_designer_html_for_browser(
             if hasattr(print_format_doc, "html"):
                 from frappe.www.printview import get_context
 
-                context = get_context(
+                # The core takes a single context argument. The call keeps its
+                # arguments, so the same TypeError is raised at runtime and the
+                # outer handler falls back to the standard rendering as before.
+                context = cast("Any", get_context)(
                     doc=doc_obj,
                     print_format=print_format_doc,
                     meta=doc_obj.meta,
                     no_letterhead=no_letterhead,
                     letterhead=letterhead,
-                    settings=frappe.parse_json(settings) if settings else {},
+                    settings=cast("Any", frappe.parse_json(settings)) if settings else {},
                 )
                 html = frappe.render_template(print_format_doc.html, context)
             else:
@@ -407,13 +411,13 @@ def log_to_print_designer(message, level="INFO"):
             pass
 
 
-def parse_watermark_settings_dict(settings):
+def parse_watermark_settings_dict(settings) -> dict:
     """Parse watermark settings payload from preview/PDF calls."""
     if not settings:
         return {}
     if isinstance(settings, str):
         try:
-            return frappe.parse_json(settings) or {}
+            return cast("Any", frappe.parse_json(settings)) or {}
         except Exception:
             return {}
     if isinstance(settings, dict):
@@ -466,7 +470,7 @@ def resolve_basic_watermark_context(
     parsed_settings = parse_watermark_settings_dict(settings)
 
     try:
-        db_print_settings = frappe.get_single("Print Settings")
+        db_print_settings = cast("Any", frappe.get_single("Print Settings"))
     except Exception:
         db_print_settings = {}
 
@@ -1015,13 +1019,15 @@ def get_html_and_style_with_watermark(
     # NEW: Get language from Print Format's default_print_language
     lang = None
     if print_format_doc and print_format_doc.get("default_print_language"):
-        lang = print_format_doc.default_print_language
+        lang = print_format_doc.get("default_print_language")
         log_to_print_designer(f"Using Print Format language: {lang}")
 
     if is_print_designer_format:
         # For Print Designer formats, we need to preserve the exact CSS and HTML structure
         # to maintain whitespace, fonts, and other styling that works in the designer
-        with print_language(lang):
+        # A falsy language leaves the language of the request untouched, which is
+        # what the core does for None as well.
+        with print_language(cast("str", lang or "")):
             result = original_get_html_and_style(
                 doc=doc,
                 name=name,
@@ -1034,9 +1040,11 @@ def get_html_and_style_with_watermark(
             )
 
         # Ensure Print Designer CSS is preserved in the result
-        if result.get("style") and print_format_doc and print_format_doc.css:
+        if result.get("style") and print_format_doc and print_format_doc.get("css"):
             # Preserve original Print Designer CSS which includes whitespace rules
-            result["style"] = print_format_doc.css + "\n" + result.get("style", "")
+            result["style"] = (
+                cast("Any", print_format_doc.get("css")) + "\n" + result.get("style", "")
+            )
     else:
         # For standard formats, use normal rendering
         result = original_get_html_and_style(
@@ -1053,7 +1061,7 @@ def get_html_and_style_with_watermark(
     # Log successful rendering
     log_to_print_designer(
         f"Standard rendering used: format={print_format}, trigger_print={trigger_print}, "
-        f"html_length={len(result.get('html', '')) if result else 0}"
+        f"html_length={len(result.get('html') or '') if result else 0}"
     )
 
     # Parse settings to check for watermark configuration
@@ -1107,7 +1115,10 @@ def get_html_and_style_with_watermark(
     pd_page_number = {}  # Initialize to empty dict for page number settings
     if print_format_doc and print_format_doc.get("print_designer_settings"):
         try:
-            pd_settings = frappe.parse_json(print_format_doc.get("print_designer_settings"))
+            pd_settings = cast(
+                "Any",
+                frappe.parse_json(cast("Any", print_format_doc.get("print_designer_settings"))),
+            )
             if pd_settings and isinstance(pd_settings, dict):
                 pd_watermark = pd_settings.get("watermark", {})
                 if pd_watermark and isinstance(pd_watermark, dict):
@@ -1179,7 +1190,7 @@ def get_html_and_style_with_watermark(
     )
 
     try:
-        print_settings = frappe.get_single("Print Settings")
+        print_settings = cast("Any", frappe.get_single("Print Settings"))
         print("[PAGE NUMBER DEBUG] ===== PRINT SETTINGS LOADED =====")
         print(f"[PAGE NUMBER DEBUG] Full print_settings: {print_settings}")
         print(
@@ -1472,7 +1483,7 @@ def get_html_and_style_with_watermark(
 
         # Insert watermark HTML if any watermark was generated
         if watermark_html and not multi_copy_preview:
-            html = result["html"]
+            html = cast("Any", result["html"])
 
             # Only insert into #header-html (Chrome CDP repeating header) when watermark
             # should appear on every page. "Original on First Page" must stay in body flow.
@@ -1747,7 +1758,7 @@ def get_rendered_template_with_watermark(
     result = original_get_rendered_template(
         doc=doc,
         print_format=print_format,
-        meta=meta,
+        meta=cast("Any", meta),
         no_letterhead=no_letterhead,
         letterhead=letterhead,
         trigger_print=trigger_print,
@@ -1777,7 +1788,10 @@ def get_rendered_template_with_watermark(
     pd_watermark_settings = None
     if print_format_doc and print_format_doc.get("print_designer_settings"):
         try:
-            pd_settings = frappe.parse_json(print_format_doc.get("print_designer_settings"))
+            pd_settings = cast(
+                "Any",
+                frappe.parse_json(cast("Any", print_format_doc.get("print_designer_settings"))),
+            )
             if pd_settings and isinstance(pd_settings, dict):
                 pd_watermark = pd_settings.get("watermark", {})
                 if pd_watermark:

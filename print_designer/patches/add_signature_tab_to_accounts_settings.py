@@ -1,3 +1,5 @@
+from typing import Any, cast
+
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
@@ -234,13 +236,9 @@ function load_signature_stats() {
     # Check if client script already exists
     if frappe.db.exists("Client Script", {"dt": "Print Settings"}):
         # Update existing client script
-        existing_scripts = frappe.get_all(
-            "Client Script", {"dt": "Print Settings"}, ["name"]
-        )
+        existing_scripts = frappe.get_all("Client Script", {"dt": "Print Settings"}, ["name"])
         if existing_scripts:
-            frappe.db.set_value(
-                "Client Script", existing_scripts[0].name, "script", script_content
-            )
+            frappe.db.set_value("Client Script", existing_scripts[0].name, "script", script_content)
         else:
             create_new_client_script(script_content)
     else:
@@ -251,7 +249,7 @@ def create_new_client_script(script_content):
     """Create new client script with proper name"""
     try:
         # Create new client script
-        client_script = frappe.new_doc("Client Script")
+        client_script = cast("Any", frappe.new_doc("Client Script"))
         client_script.doctype = "Print Settings"
         client_script.script = script_content
         client_script.insert()

@@ -10,6 +10,7 @@ import json
 import frappe
 from frappe.utils import now_datetime
 
+from print_designer.custom.maintenance_access import require_system_manager
 from print_designer.utils.db import set_values
 
 # Import logging from translation_tools if available
@@ -21,9 +22,10 @@ except ImportError:
     logger = logging.getLogger(__name__)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def sync_account_glossary_from_file():
     """Load account glossary from file and update the Translation Glossary Term database"""
+    require_system_manager("sync the account glossary")
     logger.info("Start sync account glossary process")
 
     try:
@@ -86,6 +88,8 @@ def sync_account_glossary_from_file():
     except ImportError:
         logger.error("Could not import ACCOUNT_GLOSSARY from account_glossary.py file")
         return {"success": False, "message": "Could not import account glossary file"}
+    except frappe.PermissionError:
+        raise
     except Exception as e:
         logger.error(f"Error syncing account glossary: {str(e)}")
         return {"success": False, "message": f"Error syncing account glossary: {str(e)}"}
@@ -121,12 +125,14 @@ def get_account_glossary_dict():
         return {}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def push_account_glossary_to_github():
     """
     Push account glossary terms from database to GitHub repository as JSON file
     Creates account_names_glossary.json in the same repository as main glossary
     """
+    require_system_manager("push the account glossary to GitHub")
+
     import base64
     import os
     import tempfile
@@ -260,15 +266,19 @@ def push_account_glossary_to_github():
             if os.path.exists(temp_dir):
                 os.rmdir(temp_dir)
 
+    except frappe.PermissionError:
+        raise
     except Exception as e:
         error_msg = f"Error pushing account glossary to GitHub: {str(e)}"
         logger.error(error_msg)
         return {"github_pushed": False, "message": error_msg}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def auto_translate_company_accounts(company):
     """Auto-translate all accounts for a specific company using GitHub glossary"""
+    require_system_manager("auto-translate the accounts of a company")
+
     try:
         # First try to get translations from database
         account_translations = get_account_glossary_dict()
@@ -310,6 +320,8 @@ def auto_translate_company_accounts(company):
             "accounts_updated": accounts_updated,
             "total_accounts": len(accounts),
         }
+    except frappe.PermissionError:
+        raise
     except Exception as e:
         error_msg = f"Error auto-translating accounts: {str(e)}"
         logger.error(error_msg)

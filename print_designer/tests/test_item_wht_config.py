@@ -14,8 +14,8 @@ import unittest
 import frappe
 
 from print_designer.custom.item_wht_config import (
-	DEFAULT_VAT_TREATMENTS,
 	DEFAULT_VAT_TREATMENT,
+	DEFAULT_VAT_TREATMENTS,
 	EXEMPT_VAT_TREATMENT,
 	LEGACY_VAT_TREATMENT,
 	SERVICE_VAT_TREATMENT,

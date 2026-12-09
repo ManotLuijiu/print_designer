@@ -17,6 +17,8 @@
 		>
 				<!-- Grid Overlay -->
 			<div v-if="MainStore.isGridVisible" class="grid-overlay"></div>
+			<!-- The rulers of the page and the guides of the alignment -->
+			<PageGuides :page="page" />
 			<!-- Watermark Overlay -->
 			<WatermarkOverlay />
 			<template v-for="(object, index) in page.header" :key="object.id + '-' + MainStore.tableRenderKey" v-if="page.DOMRef">
@@ -71,6 +73,7 @@ import BaseImage from "../base/BaseImage.vue";
 import BaseTable from "../base/BaseTable.vue";
 import BaseBarcode from "../base/BaseBarcode.vue";
 import WatermarkOverlay from "./WatermarkOverlay.vue";
+import PageGuides from "./PageGuides.vue";
 
 import { useDraw } from "../../composables/Draw";
 import { useElement } from "../../composables/Element";
@@ -218,6 +221,14 @@ const handleMouseDown = (e) => {
 };
 
 const handleMouseMove = (e) => {
+	const thePageRect = e.currentTarget?.getBoundingClientRect?.();
+	if (thePageRect) {
+		MainStore.pointerPosition = {
+			page: props.page,
+			x: e.clientX - thePageRect.left,
+			y: e.clientY - thePageRect.top,
+		};
+	}
 	if (MainStore.openModal || !MainStore.isMoveStart) return;
 	if (
 		(MainStore.isDrawing && !MainStore.isMarqueeActive) ||
@@ -423,6 +434,7 @@ const handleMouseUp = (e) => {
 };
 
 const handleMouseLeave = (e) => {
+	MainStore.pointerPosition = null;
 	if (!e.buttons) return;
 	MainStore.setActiveControl("MousePointer");
 	if (MainStore.currentDrawListener) {

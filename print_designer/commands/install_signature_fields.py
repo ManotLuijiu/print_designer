@@ -21,6 +21,8 @@ Usage:
     bench --site [site] uninstall-signature-fields
 """
 
+from typing import cast
+
 import click
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
@@ -547,7 +549,7 @@ def check_signature_fields():
         print(f"   ❌ Missing: {missing_doctypes}")
         print(f"\n   Total fields expected: {total_fields_expected}")
         print(f"   Total fields installed: {total_fields_installed}")
-        print(f"   Coverage: {(total_fields_installed/total_fields_expected*100):.1f}%")
+        print(f"   Coverage: {(total_fields_installed / total_fields_expected * 100):.1f}%")
         print("=" * 60)
 
         return partial_doctypes == 0 and missing_doctypes == 0
@@ -585,7 +587,7 @@ def uninstall_signature_fields():
                 )
 
                 if custom_field:
-                    frappe.delete_doc("Custom Field", custom_field, force=1)
+                    frappe.delete_doc("Custom Field", cast("str", custom_field), force=True)
                     removed_count += 1
                     print(f"   ✓ Removed {doctype}.{fieldname}")
 

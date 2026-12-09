@@ -48,6 +48,15 @@
 					@click="console.log('[Toolbar] Grid clicked, isGridVisible:', MainStore.isGridVisible, 'toggle classes:', MainStore.isGridVisible ? 'tool-icons active-toggle-icon' : 'tool-icons'), MainStore.isGridVisible = !MainStore.isGridVisible"
 				/>
 			<IconsUse
+					name="rulerTool"
+					:size="32"
+					:padding="8"
+					:color="MainStore.areRulersVisible ? 'white' : 'var(--text-muted)'"
+					:class="['tool-icons', { 'active-toggle-icon': MainStore.areRulersVisible }]"
+					:title="__('Rulers')"
+					@click="console.log('[Toolbar] Ruler clicked, areRulersVisible:', MainStore.areRulersVisible, 'toggle classes:', MainStore.areRulersVisible ? 'tool-icons active-toggle-icon' : 'tool-icons'), MainStore.areRulersVisible = !MainStore.areRulersVisible"
+				/>
+			<IconsUse
 					name="watermarkTool"
 					:size="32"
 					:padding="8"
@@ -177,6 +186,10 @@ const initLanguage = () => {
 			callback: function(r) {
 				if (r && r.message && r.message.default_print_language) {
 					MainStore.previewLanguage = r.message.default_print_language;
+					// The language was read from the Print Format, so it is not a
+					// choice of the user. A choice wins over the default of the
+					// Print Format, also when the two are the same language.
+					MainStore.previewLanguageIsExplicit = false;
 				}
 			},
 		});
@@ -194,6 +207,10 @@ watch(() => MainStore.printDesignName, (newVal) => {
 const onLanguageChange = () => {
 	showLanguageMenu.value = false;
 	// Language is already set via v-model="MainStore.previewLanguage"
+	// The user picked the language, so it is a choice and it wins over the
+	// default of the Print Format, also when the chosen language is the
+	// language of the session.
+	MainStore.previewLanguageIsExplicit = true;
 	console.log('[PD] Language changed to:', MainStore.previewLanguage);
 };
 

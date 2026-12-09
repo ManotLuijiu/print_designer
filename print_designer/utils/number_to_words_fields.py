@@ -92,10 +92,28 @@ def resolve_print_language(
     explicit_language=None,
     document_language=None,
     user_language=None,
+    explicit_language_is_a_choice=False,
 ):
+    """The language of a printed document.
+
+    The default of the Print Format wins over the language of the session,
+    because the design of the format is the intent of the site.  A language
+    that the user chose in the sidebar wins over the default of the format.
+
+    The two cases cannot be told apart by their value alone: a user whose
+    session is English and who asks for English has chosen the same language
+    as the session.  ``explicit_language_is_a_choice`` carries that
+    distinction, and the caller of the language knows it.
+    """
     normalized_explicit = normalize_language(explicit_language)
     normalized_user = normalize_language(user_language)
-    if normalized_explicit and normalized_explicit == normalized_user:
+    if (
+        normalized_explicit
+        and normalized_explicit == normalized_user
+        and not explicit_language_is_a_choice
+    ):
+        # The language of the session is not a choice of the user, so the
+        # default of the Print Format wins over it.
         normalized_explicit = ""
     language = (
         normalized_explicit

@@ -11,10 +11,14 @@ It comes from the core Frappe file: frappe/frappe/www/printview.py
 """
 
 import html as html_module
+import os
 import re
 from typing import Any, cast
 
 import frappe
+from frappe.utils import get_bench_path
+from frappe.utils.jinja_globals import is_rtl
+from frappe.website.utils import abs_url
 from frappe.www.printview import get_context as core_get_context
 
 # Import shared helpers from the newer override path
@@ -55,6 +59,84 @@ debug_get_html_and_style()
 # Import shared helpers from the newer override path
 
 
+def the_sites_path() -> str:
+    """The directory that holds the site directories of the bench.
+
+    The assets of a bench are shared by every site and live in the assets
+    directory of this directory, next to the site directories. The core reads
+    them with a path that is relative to the working directory of the
+    process, which is this directory for the services of the bench.
+    """
+    sites_path = getattr(frappe.local, "sites_path", "") or ""
+
+    if sites_path and os.path.isabs(sites_path):
+        return sites_path
+
+    return os.path.join(get_bench_path(), "sites")
+
+
+def the_path_of_the_assets_of_the_site() -> str | None:
+    """The path of the assets.json of the bench, or None when there is none."""
+    for candidate in (
+        os.path.join(the_sites_path(), "assets", "assets.json"),
+        frappe.get_site_path("assets", "assets.json"),
+    ):
+        if os.path.isfile(candidate):
+            return candidate
+
+    return None
+
+
+def the_assets_of_the_site() -> dict[str, Any]:
+    """The assets of the site, read from the directory of the assets.
+
+    The core helper that resolves the name of a bundled asset reads
+    ``assets/assets.json`` with a path that is relative to the working
+    directory of the process. The assets live in the assets directory of the
+    sites directory, so they are read from there and the print view does not
+    stop when the process does not work in the directory of the sites.
+    """
+    path = the_path_of_the_assets_of_the_site()
+
+    if not path:
+        return {}
+
+    try:
+        with open(path, encoding="utf-8") as file:
+            assets = frappe.parse_json(file.read())
+    except (OSError, ValueError):
+        return {}
+
+    return cast(dict[str, Any], assets) if isinstance(assets, dict) else {}
+
+
+def the_print_bundle_style() -> str:
+    """The URL of the print bundle of the site.
+
+    The core helper ``include_style`` resolves the name of the bundle with a
+    lookup in the assets of the site, and that lookup reads the assets with a
+    path that is relative to the working directory of the process. The print
+    view resolves the name of the bundle itself, from the assets of the site,
+    and the print works wherever the process works.
+    """
+    name = "print.bundle.css"
+
+    if is_rtl():
+        name = f"rtl_{name}"
+
+    assets = the_assets_of_the_site()
+
+    return cast(str, abs_url(assets.get(name) or name))
+
+
+def preload_the_style(url: str) -> None:
+    """Let the browser fetch the style of the print bundle early."""
+    preload = getattr(frappe.local, "preload_assets", None)
+
+    if isinstance(preload, dict) and isinstance(preload.get("style"), list):
+        preload["style"].append(url)
+
+
 def get_context(context: Any) -> dict[str, Any]:
     """
     Custom print view that wraps Frappe's core get_context()
@@ -64,6 +146,13 @@ def get_context(context: Any) -> dict[str, Any]:
 
     # Call Frappe's core get_context
     print_context = cast(dict[str, Any], core_get_context(context))
+
+    # The style of the print bundle is resolved here, from the assets of the
+    # site, and not by the core helper, which reads the assets with a path
+    # that is relative to the working directory of the process.
+    style = the_print_bundle_style()
+    print_context["print_bundle_css"] = style
+    preload_the_style(style)
 
     # Get the body HTML
     body_html = print_context.get("body", "")

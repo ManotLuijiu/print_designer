@@ -125,6 +125,58 @@ class TestNumberToWordsFieldPairs(unittest.TestCase):
             "th",
         )
 
+    def test_a_chosen_language_wins_over_the_format_default(self):
+        """The language of the session is not a choice, a chosen one is.
+
+        The two cannot be told apart by their value alone: a user whose
+        session is English and who asks for English has chosen the same
+        language as the session.  The caller of the language knows whether
+        the language is a choice, and that knowledge decides the language.
+        """
+        from print_designer.utils.number_to_words_fields import resolve_print_language
+
+        print_format = SimpleNamespace(default_print_language="th")
+        self.assertEqual(
+            resolve_print_language(
+                print_format,
+                "en",
+                None,
+                "en",
+                explicit_language_is_a_choice=True,
+            ),
+            "en",
+        )
+
+    def test_an_inherited_language_loses_against_the_format_default(self):
+        from print_designer.utils.number_to_words_fields import resolve_print_language
+
+        print_format = SimpleNamespace(default_print_language="th")
+        self.assertEqual(
+            resolve_print_language(
+                print_format,
+                "en",
+                None,
+                "en",
+                explicit_language_is_a_choice=False,
+            ),
+            "th",
+        )
+
+    def test_a_chosen_language_wins_over_the_format_default_in_another_language(self):
+        from print_designer.utils.number_to_words_fields import resolve_print_language
+
+        print_format = SimpleNamespace(default_print_language="th")
+        self.assertEqual(
+            resolve_print_language(
+                print_format,
+                "en",
+                None,
+                "th",
+                explicit_language_is_a_choice=True,
+            ),
+            "en",
+        )
+
     def test_format_default_wins_over_english_menu(self):
         from print_designer.utils.number_to_words_fields import resolve_print_language
 

@@ -1,3 +1,4 @@
+from typing import Any, cast
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
@@ -40,7 +41,9 @@ class TestPaymentVatLink(TestCase):
             self.assertEqual(payment.pd_custom_vat_ref_doctype, "Thai Sales VAT")
             self.assertEqual(payment.pd_custom_vat_ref, "S-VAT-1")
             self.assertEqual(api.get_all.call_args.kwargs["filters"]["vat_type"], "VAT Due")
-            self.assertEqual(api.get_all.call_args.kwargs["filters"]["payment_entry_reference"], "PAY-1")
+            self.assertEqual(
+                api.get_all.call_args.kwargs["filters"]["payment_entry_reference"], "PAY-1"
+            )
 
             api.get_all.return_value = []
             vat_link.sync_payment_vat_link(payment)
@@ -48,7 +51,9 @@ class TestPaymentVatLink(TestCase):
             self.assertIsNone(payment.pd_custom_vat_ref)
 
     def test_multiple_records_are_not_reduced_to_an_arbitrary_link(self):
-        self.assertEqual(vat_link.get_payment_vat_link_values("Receive", ["A", "A"])["pd_custom_vat_ref"], "A")
+        self.assertEqual(
+            vat_link.get_payment_vat_link_values("Receive", ["A", "A"])["pd_custom_vat_ref"], "A"
+        )
         self.assertEqual(
             vat_link.get_payment_vat_link_values("Receive", ["A", "B"]),
             {"pd_custom_vat_ref_doctype": None, "pd_custom_vat_ref": None},
@@ -69,7 +74,7 @@ class TestPaymentVatLink(TestCase):
 
     def test_old_site_without_vat_link_pair_skips_the_write(self):
         payment = self.payment("Pay")
-        payment.meta.has_field.return_value = False
+        cast("Any", payment.meta).has_field.return_value = False
         with patch.object(vat_link, "frappe") as api:
             vat_link.sync_payment_vat_link(payment)
             api.db.set_value.assert_not_called()
@@ -87,6 +92,9 @@ class TestPaymentVatLink(TestCase):
                 ["pd_custom_wht_certificate_doctype", "pd_custom_wht_certificate"],
             )
             api.db.set_value.assert_called_once_with(
-                "Payment Entry", "PAY-1", "pd_custom_wht_certificate_doctype",
-                "Withholding Tax Certificate", update_modified=False,
+                "Payment Entry",
+                "PAY-1",
+                "pd_custom_wht_certificate_doctype",
+                "Withholding Tax Certificate",
+                update_modified=False,
             )

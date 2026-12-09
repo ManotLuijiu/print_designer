@@ -194,12 +194,14 @@ class TestMilestoneInvoiceFlow(FrappeTestCase):
             self.assertTrue(item.get("so_detail"))
             self.assertEqual(item.get("qty"), 10)
 
-        # 40% and 60% of a contract of 10 @ 1,000 - the quantity stays whole
+        # 40% and 60% of a contract of 10 @ 1,000 - the quantity of a service
+        # stays whole and the rate stays the contract rate, the portion of the
+        # milestone is in the percent column of the line
         quantities = sorted(invoice.get("items")[0].get("qty") for invoice in invoices)
         self.assertEqual(quantities, [10.0, 10.0])
 
         rates = sorted(invoice.get("items")[0].get("rate") for invoice in invoices)
-        self.assertEqual(rates, [400.0, 600.0])
+        self.assertEqual(rates, [1000.0, 1000.0])
 
         amounts = sorted(invoice.get("items")[0].get("amount") for invoice in invoices)
         self.assertEqual(amounts, [4000.0, 6000.0])

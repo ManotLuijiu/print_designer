@@ -106,7 +106,7 @@ def export_print_format(print_format_name):
             _("You don't have permission to export this Print Format"), frappe.PermissionError
         )
 
-    print_format = frappe.get_doc("Print Format", print_format_name)
+    print_format = cast("Any", frappe.get_doc("Print Format", print_format_name))
 
     # Check if it's a Print Designer format
     if not print_format.print_designer:
@@ -222,12 +222,13 @@ def import_print_format(export_data, new_name=None, overwrite=False):
             # Delete existing format if overwrite is True
             if not frappe.has_permission("Print Format", "delete", format_name):
                 frappe.throw(
-                    _("You don't have permission to overwrite this Print Format"), frappe.PermissionError
+                    _("You don't have permission to overwrite this Print Format"),
+                    frappe.PermissionError,
                 )
             frappe.delete_doc("Print Format", format_name, force=True)
 
     # Create new Print Format document
-    new_format = frappe.new_doc("Print Format")
+    new_format = cast("Any", frappe.new_doc("Print Format"))
 
     # Copy all fields from export data with safe assignment
     fields_to_copy = [
@@ -330,10 +331,14 @@ def duplicate_print_format(source_name, new_name):
         Name of the duplicated print format
     """
     if not frappe.has_permission("Print Format", "create"):
-        frappe.throw(_("You don't have permission to duplicate Print Formats"), frappe.PermissionError)
+        frappe.throw(
+            _("You don't have permission to duplicate Print Formats"), frappe.PermissionError
+        )
 
     if not frappe.has_permission("Print Format", "read", source_name):
-        frappe.throw(_("You don't have permission to read the source Print Format"), frappe.PermissionError)
+        frappe.throw(
+            _("You don't have permission to read the source Print Format"), frappe.PermissionError
+        )
 
     # Export the source format
     export_data = export_print_format(source_name)
@@ -423,7 +428,7 @@ def convert_to_designer_export_format(print_format_name):
         frappe.throw(_("You don't have permission to access this Print Format"))
 
     # Get the Print Format document
-    print_format = frappe.get_doc("Print Format", print_format_name)
+    print_format = cast("Any", frappe.get_doc("Print Format", print_format_name))
 
     # Convert to dictionary (same as DocType JSON export)
     format_dict = print_format.as_dict()
@@ -447,7 +452,7 @@ def convert_to_designer_export_format(print_format_name):
     # Use shared conversion function
     designer_export = create_designer_export_dict(
         print_format_dict=format_dict,
-        exported_by=frappe.session.user,
+        exported_by=cast("str", frappe.session.user),
         frappe_version=frappe.__version__,
     )
 
@@ -494,7 +499,7 @@ def convert_file_to_designer_export(source_file, target_file):
         # Use shared conversion function
         designer_export = create_designer_export_dict(
             print_format_dict=print_format_dict,
-            exported_by=frappe.session.user,
+            exported_by=cast("str", frappe.session.user),
             frappe_version=frappe.__version__,
         )
 
@@ -596,7 +601,7 @@ def export_print_format_as_jinja_bundle(print_format_name, doc_name=None):
             _("You don't have permission to export this Print Format"), frappe.PermissionError
         )
 
-    print_format = frappe.get_doc("Print Format", print_format_name)
+    print_format = cast("Any", frappe.get_doc("Print Format", print_format_name))
 
     if not print_format.print_designer:
         frappe.throw(_("'{0}' is not a Print Designer format").format(print_format_name))
@@ -780,7 +785,7 @@ def _load_template_source(template_path):
     with ``/print_designer``, so we DO NOT prepend another segment.
     """
     try:
-        return frappe.get_template(template_path).source
+        return cast("Any", frappe.get_template(template_path)).source
     except Exception:
         pass
 
@@ -1005,7 +1010,7 @@ def import_print_designer_from_jinja_bundle(print_format_name, bundle_text, over
     if not report["valid"]:
         frappe.throw(_("Import blocked by validation: {0}").format(", ".join(report["blockers"])))
 
-    print_format = frappe.get_doc("Print Format", print_format_name)
+    print_format = cast("Any", frappe.get_doc("Print Format", print_format_name))
     # Read existing settings for merge
     try:
         existing_settings = json.loads(print_format.print_designer_settings or "{}")
@@ -1126,7 +1131,7 @@ def import_from_ptg_template(print_format_name, ptg_template):
         )
 
     # 2) Write ONLY html + css to the current Print Format
-    print_format = frappe.get_doc("Print Format", print_format_name)
+    print_format = cast("Any", frappe.get_doc("Print Format", print_format_name))
     print_format.html = html
     print_format.css = css
     print_format.save()

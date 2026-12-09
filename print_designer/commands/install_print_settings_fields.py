@@ -20,6 +20,8 @@ CLI commands:
 - bench --site <site> uninstall-print-settings-fields
 """
 
+from typing import Any, cast
+
 import click
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
@@ -380,7 +382,7 @@ def _uninstall_existing_fields():
             "Custom Field", {"dt": "Print Settings", "fieldname": fieldname}
         )
         if existing:
-            frappe.delete_doc("Custom Field", existing, force=True)
+            frappe.delete_doc("Custom Field", cast("str", existing), force=True)
 
 
 def _apply_property_setters():
@@ -488,7 +490,7 @@ def _apply_pdf_settings_3column_layout():
         "Property Setter", {"doc_type": "Print Settings", "property": "field_order"}
     )
     if existing_ps:
-        frappe.delete_doc("Property Setter", existing_ps, force=True)
+        frappe.delete_doc("Property Setter", cast("str", existing_ps), force=True)
 
     ps = frappe.get_doc(
         {
@@ -530,11 +532,14 @@ def _fix_field_ordering():
         "watermark_left": "watermark_bottom",
     }
     for fieldname, correct_insert_after in ordering_fixes.items():
-        existing = frappe.db.get_value(
-            "Custom Field",
-            {"dt": "Print Settings", "fieldname": fieldname},
-            ["name", "insert_after"],
-            as_dict=True,
+        existing = cast(
+            "Any",
+            frappe.db.get_value(
+                "Custom Field",
+                {"dt": "Print Settings", "fieldname": fieldname},
+                ["name", "insert_after"],
+                as_dict=True,
+            ),
         )
         if existing and existing.insert_after != correct_insert_after:
             frappe.db.set_value(
@@ -667,7 +672,7 @@ def uninstall_print_settings_fields():
                 "name",
             )
             if existing:
-                frappe.delete_doc("Custom Field", existing, ignore_permissions=True)
+                frappe.delete_doc("Custom Field", cast("str", existing), ignore_permissions=True)
                 print(f"   Removed {fieldname}")
             else:
                 print(f"   {fieldname} not found (already removed)")

@@ -2,7 +2,7 @@ from typing import Literal
 
 import frappe
 import frappe.utils
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 from frappe.utils.pdf import get_print_format_styles as get_styles_print_format_class
 from frappe.utils.pdf import toggle_visible_pdf
 
@@ -186,7 +186,7 @@ class Browser:
 
         # get tags to pass to header template.
         head_tag = soup.find("head")
-        head = head_tag.contents if head_tag else []
+        head = head_tag.contents if isinstance(head_tag, Tag) else []
         styles = soup.find_all("style")
 
         # set header and footer content ( not waiting for it to load yet).

@@ -520,11 +520,24 @@ class TestPurchaseVatWriter(FrappeTestCase):
         body = function_source(self._writer(), "_purchase_invoice_company")
         self.assertIn("Purchase Invoice", body)
 
-    def test_the_duplicate_module_is_a_compatibility_shim(self):
-        path = pd_path("print_designer", "regional", "thai_purchase_vat.py")
-        body = read_source(path)
-        self.assertIn("from print_designer.regional.thai_purchase_vat import", body)
-        self.assertNotIn("def create_purchase_vat_records", body)
+    def test_the_duplicate_module_is_gone(self):
+        """The app carries one regional tree, not two.
+
+        The second copy of the regional overrides used to live under the
+        module folder of the app.  Nothing imported it, and a copy of a
+        posting override is a trap: a fix that lands in the live tree leaves
+        the dead tree behind, and a reader cannot tell which tree decides a
+        posting.  The tree is gone, so the writer of the ledger is the only
+        one.
+        """
+        the_duplicate = pd_path("print_designer", "regional", "thai_purchase_vat.py")
+        self.assertFalse(
+            os.path.exists(the_duplicate),
+            f"The dead duplicate regional tree still exists: {the_duplicate}",
+        )
+
+        body = read_source(self._writer())
+        self.assertIn("def create_purchase_vat_records", body)
 
 
 class TestGetOriginalVat(FrappeTestCase):

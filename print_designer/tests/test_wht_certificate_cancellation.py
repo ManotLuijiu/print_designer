@@ -1,15 +1,14 @@
 """The tests of the cancellation of the certificate of the withholding tax.
 
 The controller of the certificate removes the item of the form of the tax,
-clears the link of the payment entry in both directions and leaves the
-status of the certificate as it was written when the certificate was created.
+clears the link of the payment entry in both directions and marks the status
+of the certificate as `Cancelled`.
 
-That last part is the known drift of the status of the certificate: the
-field carries `Draft`, `Issued`, `Submitted to Revenue Dept` and `Cancelled`,
-and the controller moves it neither on a submit nor on a cancel.  Which of
-them the field shall carry is a decision of the product and is tracked on
-its own; the test holds the behaviour of today, so that a change of it is
-visible and deliberate.
+The status of the certificate follows the state of the document: the field
+carries `Draft`, `Issued`, `Submitted to Revenue Dept` and `Cancelled`, and
+the controller moves it on a submit and on a cancel.  The lifecycle of the
+status has its own tests, in
+`print_designer/tests/test_wht_certificate_status.py`.
 
 The cancellation of the certificate takes part in the transaction of the
 caller: it clears the links of the certificate and of the payment entry
@@ -160,12 +159,16 @@ class TestTheCancellationOfTheCertificate(unittest.TestCase):
             frappe.db.get_value("Payment Entry", payment_entry.name, "pd_custom_wht_certificate")
         )
 
-    def test_the_cancellation_leaves_the_status_of_the_certificate(self):
-        """The known drift of the status: it is not moved on a cancel."""
+    def test_the_cancellation_marks_the_status_of_the_certificate_as_cancelled(self):
+        """A cancelled certificate holds no tax any more."""
         certificate, _ = self._the_certificate()
         certificate.cancel()
 
-        self.assertEqual(certificate.status, "Issued")
+        self.assertEqual(certificate.status, "Cancelled")
+        self.assertEqual(
+            frappe.db.get_value("Withholding Tax Certificate", certificate.name, "status"),
+            "Cancelled",
+        )
 
     def test_the_cancellation_does_not_commit_the_transaction_of_the_caller(self):
         """The cancellation of the certificate commits nothing of its own.

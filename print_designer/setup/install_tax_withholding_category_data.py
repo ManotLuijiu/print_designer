@@ -16,10 +16,11 @@ Usage:
     bench execute print_designer.setup.install_tax_withholding_category_data.seed_tax_withholding_categories
 """
 
-import frappe
-from frappe import _
-from frappe.custom.doctype.property_setter.property_setter import make_property_setter
+from datetime import date
+from typing import Any, cast
 
+import frappe
+from frappe.custom.doctype.property_setter.property_setter import make_property_setter
 
 # Single threshold for Thai WHT (per Revenue Department regulation)
 THAI_WHT_SINGLE_THRESHOLD = 1000.0
@@ -30,31 +31,33 @@ def get_current_fiscal_year():
     Get current fiscal year dates from Fiscal Year doctype.
     Returns (from_date, to_date) tuple.
     """
-    from frappe.utils import nowdate, getdate
+    from frappe.utils import getdate, nowdate
 
     try:
         # Use Frappe's standard fiscal year utility
-        fy = frappe.get_fiscal_year(nowdate(), as_dict=True)
+        fy = cast("Any", frappe).get_fiscal_year(nowdate(), as_dict=True)
         return (fy.year_start_date, fy.year_end_date)
     except Exception:
         pass
 
     # Fallback: try to get any active fiscal year
-    fiscal_year = frappe.db.get_value(
-        "Fiscal Year",
-        {"disabled": 0},
-        ["year_start_date", "year_end_date"],
-        as_dict=True,
-        order_by="year_start_date desc"
+    fiscal_year = cast(
+        "Any",
+        frappe.db.get_value(
+            "Fiscal Year",
+            {"disabled": 0},
+            ["year_start_date", "year_end_date"],
+            as_dict=True,
+            order_by="year_start_date desc",
+        ),
     )
 
     if fiscal_year:
         return (fiscal_year.year_start_date, fiscal_year.year_end_date)
 
     # Last resort: use calendar year
-    year = getdate(nowdate()).year
+    year = cast("date", getdate(nowdate())).year
     return (f"{year}-01-01", f"{year}-12-31")
-
 
 
 def get_existing_thai_wht_income_types():
@@ -64,7 +67,14 @@ def get_existing_thai_wht_income_types():
 
     return frappe.get_all(
         "Thai WHT Income Type",
-        fields=["name", "form_type", "recipient_type", "income_category", "income_category_th", "tax_rate"]
+        fields=[
+            "name",
+            "form_type",
+            "recipient_type",
+            "income_category",
+            "income_category_th",
+            "tax_rate",
+        ],
     )
 
 
@@ -159,15 +169,17 @@ def seed_tax_withholding_categories():
     # Get company WHT accounts for the mandatory accounts child table
     company_wht_accounts = _get_company_wht_accounts()
     if not company_wht_accounts:
-        print("⚠ No companies with default_wht_account configured. Cannot create TWC records (accounts is mandatory).")
+        print(
+            "⚠ No companies with default_wht_account configured. Cannot create TWC records (accounts is mandatory)."
+        )
         print("  Please set 'Default WHT Account' on Company first, then re-run migration.")
         return
 
     print(f"Found {len(company_wht_accounts)} companies with WHT accounts configured")
 
     # Create TWCs and track link mappings
-    twc_name_by_key = {}          # key -> TWC doc name (English for lookup)
-    twc_category_by_key = {}      # key -> category_name (Thai, the doc name after migration)
+    twc_name_by_key = {}  # key -> TWC doc name (English for lookup)
+    twc_category_by_key = {}  # key -> category_name (Thai, the doc name after migration)
     twc_key_to_first_wht = {}  # key -> first WHT record for bilingual name
     twc_created = 0
     twc_updated = 0
@@ -195,12 +207,12 @@ def seed_tax_withholding_categories():
 
         # Check if TWC already exists by English name (current format)
         if frappe.db.exists("Tax Withholding Category", twc_category_name_en):
-            twc = frappe.get_doc("Tax Withholding Category", twc_category_name_en)
+            twc = cast("Any", frappe.get_doc("Tax Withholding Category", twc_category_name_en))
             twc_updated += 1
             print(f"  Updating existing TWC (English): {twc_category_name_en}")
         elif frappe.db.exists("Tax Withholding Category", twc_name):
             # Pre-migration: exists with old English doc name (WHT X% Y - Z (Form))
-            twc = frappe.get_doc("Tax Withholding Category", twc_name)
+            twc = cast("Any", frappe.get_doc("Tax Withholding Category", twc_name))
             twc_updated += 1
             print(f"  Updating existing TWC: {twc_name}")
         elif frappe.db.exists("Tax Withholding Category", twc_category_name):
@@ -211,11 +223,11 @@ def seed_tax_withholding_categories():
                 "UPDATE `tabTax Withholding Category` SET name=%s WHERE name=%s",
                 (twc_category_name_en, old_name),
             )
-            twc = frappe.get_doc("Tax Withholding Category", twc_category_name_en)
+            twc = cast("Any", frappe.get_doc("Tax Withholding Category", twc_category_name_en))
             twc_updated += 1
             print(f"  Renamed TWC: {old_name} → {twc_category_name_en}")
         else:
-            twc = frappe.new_doc("Tax Withholding Category")
+            twc = cast("Any", frappe.new_doc("Tax Withholding Category"))
             # Set English doc name (category_name_en) and Thai category_name
             twc.category_name = twc_category_name
             twc.category_name_en = twc_category_name_en
@@ -259,13 +271,12 @@ def seed_tax_withholding_categories():
         key = (rec.income_category, rec.tax_rate, rec.recipient_type, rec.form_type)
         twc_doc_name = twc_name_by_key.get(key)  # This is now the Thai doc name
         if twc_doc_name:
-            current_link = frappe.db.get_value("Thai WHT Income Type", rec.name, "tax_withholding_category")
+            current_link = frappe.db.get_value(
+                "Thai WHT Income Type", rec.name, "tax_withholding_category"
+            )
             if current_link != twc_doc_name:
                 frappe.db.set_value(
-                    "Thai WHT Income Type",
-                    rec.name,
-                    "tax_withholding_category",
-                    twc_doc_name
+                    "Thai WHT Income Type", rec.name, "tax_withholding_category", twc_doc_name
                 )
                 twi_links_updated += 1
 
@@ -289,7 +300,7 @@ def _get_company_wht_accounts():
     companies = frappe.get_all(
         "Company",
         filters={"default_wht_account": ["is", "set"]},
-        fields=["name", "default_wht_account", "default_wht_debt_account"]
+        fields=["name", "default_wht_account", "default_wht_debt_account"],
     )
     return [
         {
@@ -318,10 +329,13 @@ def _ensure_accounts_rows(twc, company_wht_accounts):
     existing_companies = {row.company for row in twc.get("accounts") or []}
     for entry in company_wht_accounts:
         if entry["company"] not in existing_companies:
-            row = twc.append("accounts", {
-                "company": entry["company"],
-                "account": entry["account"],
-            })
+            row = twc.append(
+                "accounts",
+                {
+                    "company": entry["company"],
+                    "account": entry["account"],
+                },
+            )
             # Populate liability account from Company.default_wht_debt_account
             if entry.get("liability_account"):
                 row.pd_custom_wht_liability_account = entry["liability_account"]
@@ -335,7 +349,9 @@ def _update_rate_row(twc, from_date, to_date, rate):
     existing_row = None
     if twc.get("rates"):
         for i, row in enumerate(twc.rates):
-            if getdate(row.from_date) == getdate(from_date) and getdate(row.to_date) == getdate(to_date):
+            if getdate(row.from_date) == getdate(from_date) and getdate(row.to_date) == getdate(
+                to_date
+            ):
                 existing_row = i
                 break
 
@@ -346,13 +362,16 @@ def _update_rate_row(twc, from_date, to_date, rate):
         twc.rates[existing_row].cumulative_threshold = 0
     else:
         # Add new rate row
-        twc.append("rates", {
-            "from_date": from_date,
-            "to_date": to_date,
-            "tax_withholding_rate": rate,
-            "single_threshold": THAI_WHT_SINGLE_THRESHOLD,
-            "cumulative_threshold": 0,
-        })
+        twc.append(
+            "rates",
+            {
+                "from_date": from_date,
+                "to_date": to_date,
+                "tax_withholding_rate": rate,
+                "single_threshold": THAI_WHT_SINGLE_THRESHOLD,
+                "cumulative_threshold": 0,
+            },
+        )
 
 
 def check_tax_withholding_categories():
@@ -367,20 +386,20 @@ def check_tax_withholding_categories():
     wht_twcs = frappe.get_all(
         "Tax Withholding Category",
         filters={"name": ["like", "WHT %"]},
-        fields=["name", "pd_custom_apply_wht_to_contract_installments"]
+        fields=["name", "pd_custom_apply_wht_to_contract_installments"],
     )
 
     twc_with_flag = sum(1 for t in wht_twcs if t.pd_custom_apply_wht_to_contract_installments)
 
     # Count linked Thai WHT Income Types
     linked = frappe.get_all(
-        "Thai WHT Income Type",
-        filters={"tax_withholding_category": ["is", "set"]},
-        pluck="name"
+        "Thai WHT Income Type", filters={"tax_withholding_category": ["is", "set"]}, pluck="name"
     )
     total_wht = frappe.db.count("Thai WHT Income Type")
 
-    print(f"Tax Withholding Categories: {total_twc} total, {len(wht_twcs)} WHT-related, {twc_with_flag} with contract flag")
+    print(
+        f"Tax Withholding Categories: {total_twc} total, {len(wht_twcs)} WHT-related, {twc_with_flag} with contract flag"
+    )
     print(f"Thai WHT Income Types: {len(linked)}/{total_wht} linked to TWC")
 
     return len(linked) > 0
@@ -441,16 +460,22 @@ def apply_tax_deduction_basis_descriptions():
 def cleanup_tax_deduction_basis_descriptions():
     """Remove the Property Setters on uninstall."""
     for filters in [
-        {"doc_type": "Tax Withholding Category", "field_name": "tax_deduction_basis", "property": "description"},
+        {
+            "doc_type": "Tax Withholding Category",
+            "field_name": "tax_deduction_basis",
+            "property": "description",
+        },
         {"doc_type": "Tax Withholding Category", "field_name": "", "property": "title_field"},
-        {"doc_type": "Payment Entry", "field_name": "tax_withholding_category", "property": "show_title_field_in_link"},
+        {
+            "doc_type": "Payment Entry",
+            "field_name": "tax_withholding_category",
+            "property": "show_title_field_in_link",
+        },
     ]:
-        ps = frappe.db.exists("Property Setter", filters)
+        ps = cast("str", frappe.db.exists("Property Setter", filters))
         if ps:
             frappe.delete_doc("Property Setter", ps, force=True)
             print(f"  ✓ Removed Property Setter: {filters}")
 
     frappe.db.commit()
     print("✓ Cleaned up tax_deduction_basis descriptions")
-
-

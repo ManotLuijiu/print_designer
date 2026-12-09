@@ -2,6 +2,9 @@
 Debug endpoint to test the 403 fix
 """
 
+import importlib
+from typing import Any, cast
+
 import frappe
 
 
@@ -18,7 +21,7 @@ def test_403_fix_endpoint():
 
     # Test 1: Check if erpnext_thailand is installed and monkey patching
     try:
-        import erpnext_thailand.custom.print_utils as thailand_print_utils
+        thailand_print_utils = importlib.import_module("erpnext_thailand.custom.print_utils")
 
         # Check if frappe.get_print is monkey patched
         if hasattr(frappe, "get_print") and frappe.get_print == thailand_print_utils.get_print:
@@ -155,7 +158,7 @@ def test_403_fix_endpoint():
                         {
                             "name": "Safe PDF generation",
                             "status": "success",
-                            "message": f"Safe PDF generation working (HTML length: {len(html_result['html'])})",
+                            "message": f"Safe PDF generation working (HTML length: {len(cast('Any', html_result['html']))})",
                         }
                     )
                 else:
@@ -290,7 +293,8 @@ def test_user_specific_403():
 
     # Test 3: Test direct PDF generation (this might cause 403)
     try:
-        result_pdf = frappe.get_print(
+        # The call itself is the test: it may raise the 403 error.
+        result_pdf = frappe.get_print(  # noqa: F841
             doctype=TEST_DOCTYPE, name=TEST_DOCNAME, print_format=TEST_FORMAT, as_pdf=True
         )
 
@@ -334,7 +338,7 @@ def test_user_specific_403():
                 {
                     "name": "Safe PDF generation",
                     "status": "success",
-                    "message": f"Safe PDF generation successful (HTML length: {len(safe_result['html'])})",
+                    "message": f"Safe PDF generation successful (HTML length: {len(cast('Any', safe_result['html']))})",
                 }
             )
         else:

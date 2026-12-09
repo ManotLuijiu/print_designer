@@ -1,10 +1,12 @@
+from typing import Any, cast
+
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
 
 def execute():
     """Add Signature tab to Print Settings"""
-    
+
     # Define custom fields for Print Settings
     custom_fields = {
         "Print Settings": [
@@ -12,13 +14,13 @@ def execute():
                 "fieldname": "signature_tab",
                 "fieldtype": "Tab Break",
                 "label": "Signature",
-                "insert_after": "font_size"
+                "insert_after": "font_size",
             },
             {
                 "fieldname": "signature_settings_section",
                 "fieldtype": "Section Break",
                 "label": "Signature Settings",
-                "insert_after": "signature_tab"
+                "insert_after": "signature_tab",
             },
             {
                 "fieldname": "enable_signature_in_print",
@@ -26,7 +28,7 @@ def execute():
                 "label": "Enable Signature in Print Formats",
                 "default": "0",
                 "insert_after": "signature_settings_section",
-                "description": "Enable signature functionality in print formats"
+                "description": "Enable signature functionality in print formats",
             },
             {
                 "fieldname": "default_signature_user",
@@ -35,13 +37,13 @@ def execute():
                 "options": "User",
                 "insert_after": "enable_signature_in_print",
                 "depends_on": "enable_signature_in_print",
-                "description": "Default user for signature selection"
+                "description": "Default user for signature selection",
             },
             {
                 "fieldname": "signature_management_section",
                 "fieldtype": "Section Break",
                 "label": "Signature Management",
-                "insert_after": "default_signature_user"
+                "insert_after": "default_signature_user",
             },
             {
                 "fieldname": "signature_management_html",
@@ -152,23 +154,23 @@ def execute():
                     border-color: var(--green-500);
                 }
                 </style>
-                """
-            }
+                """,
+            },
         ]
     }
-    
+
     # Create custom fields
     create_custom_fields(custom_fields, update=True)
-    
+
     print("✅ Signature tab added to Print Settings")
-    
+
     # Create client script to load signature statistics
     create_print_settings_signature_script()
 
 
 def create_print_settings_signature_script():
     """Create client script for Print Settings signature functionality"""
-    
+
     script_content = """
 frappe.ui.form.on('Print Settings', {
     refresh: function(frm) {
@@ -230,14 +232,14 @@ function load_signature_stats() {
     });
 }
 """
-    
+
     # Check if client script already exists for Print Settings
     existing_scripts = frappe.get_all("Client Script", {"dt": "Print Settings"}, ["name"])
-    
+
     if existing_scripts:
         # Update existing client script
         for script in existing_scripts:
-            doc = frappe.get_doc("Client Script", script.name)
+            doc = cast("Any", frappe.get_doc("Client Script", script.name))
             if "signature" not in doc.script.lower():
                 # Append signature functionality to existing script
                 doc.script = doc.script + "\n\n" + script_content
@@ -253,7 +255,7 @@ def create_new_print_settings_client_script(script_content):
     """Create new client script for Print Settings"""
     try:
         # Create new client script
-        client_script = frappe.new_doc("Client Script")
+        client_script = cast("Any", frappe.new_doc("Client Script"))
         client_script.dt = "Print Settings"
         client_script.script = script_content
         client_script.enabled = 1

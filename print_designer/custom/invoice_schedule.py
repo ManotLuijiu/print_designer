@@ -34,8 +34,11 @@ from frappe.utils import add_days, cint, flt, getdate, now_datetime
 
 from print_designer.commands.install_milestone_invoice_item_fields import (
     CONTRACT_RATE_BILLING_FIELD,
+)
+from print_designer.commands.install_milestone_invoice_item_fields import (
     FIELDNAME as MILESTONE_PORTION_FIELD,
 )
+from print_designer.custom import milestone_quantity
 from print_designer.utils.db import set_values
 from print_designer.utils.flags import is_truthy
 
@@ -855,7 +858,17 @@ def _invoice_identity_problem(invoice_name, item, so_item):
 
 def _invoice_amount_problem(invoice_name, item, so_item, portion):
     """Compare the quantity, the part of the contract and the amount."""
-    if abs(flt(item.qty) - flt(so_item.qty)) > QTY_TOLERANCE:
+    stock_line = milestone_quantity.is_a_stock_item(so_item.get("item_code"))
+    contract_qty = flt(so_item.qty)
+    billed_qty = milestone_quantity.the_milestone_quantity(
+        contract_qty, portion, stock_line, _precision(so_item, "qty", 3)
+    )
+
+    # A milestone invoice of an older design carries the whole quantity of the
+    # contract, so that quantity is accepted as well.
+    accepted_quantities = {contract_qty, billed_qty}
+
+    if not any(abs(flt(item.qty) - accepted) <= QTY_TOLERANCE for accepted in accepted_quantities):
         return _("the linked invoice {0} no longer matches this milestone").format(invoice_name)
 
     billed_portion = flt(item.get(MILESTONE_PORTION_FIELD))
@@ -866,10 +879,12 @@ def _invoice_amount_problem(invoice_name, item, so_item, portion):
     if cint(item.get(CONTRACT_RATE_BILLING_FIELD)):
         if abs(flt(item.rate) - flt(so_item.rate)) > QTY_TOLERANCE:
             return _("the linked invoice {0} uses a different contract rate").format(invoice_name)
-        expected = _milestone_amount(so_item, portion)
+        expected = milestone_quantity.the_milestone_amount(
+            billed_qty, so_item.rate, portion, stock_line, _precision(so_item, "amount")
+        )
     else:
         expected = flt(
-            _milestone_rate(so_item, portion) * flt(so_item.qty),
+            _milestone_rate(so_item, portion) * contract_qty,
             _precision(so_item, "amount"),
         )
 
@@ -919,7 +934,9 @@ def _invoice_item_fields():
 
     meta = frappe.get_meta("Sales Invoice Item")
     fields.extend(
-        field for field in (MILESTONE_PORTION_FIELD, CONTRACT_RATE_BILLING_FIELD) if meta.has_field(field)
+        field
+        for field in (MILESTONE_PORTION_FIELD, CONTRACT_RATE_BILLING_FIELD)
+        if meta.has_field(field)
     )
 
     return fields
@@ -1232,12 +1249,23 @@ def _milestone_amount(so_item, portion):
 def _milestone_line(so_item, portion):
     """The values of the invoice line that bills this milestone.
 
-    The quantity and rate come from the contract. The portion determines the amount.
+    A service keeps the quantity of the contract and the rate of the contract;
+    the portion determines the amount. A stock item delivers a part of the
+    quantity, so the quantity of the line is prorated by the portion and the
+    amount follows from that quantity.
     """
+    stock_line = milestone_quantity.is_a_stock_item(so_item.get("item_code"))
+    qty = milestone_quantity.the_milestone_quantity(
+        so_item.qty, portion, stock_line, _precision(so_item, "qty", 3)
+    )
+    rate = flt(so_item.rate)
+
     return {
-        "qty": flt(so_item.qty),
-        "rate": flt(so_item.rate),
-        "amount": _milestone_amount(so_item, portion),
+        "qty": qty,
+        "rate": rate,
+        "amount": milestone_quantity.the_milestone_amount(
+            qty, rate, portion, stock_line, _precision(so_item, "amount")
+        ),
         "portion": flt(portion),
     }
 
@@ -1271,17 +1299,32 @@ def _build_item_description(so_item, row, portion):
     the description spells out where both numbers came from.
     """
     contract_amount = flt(so_item.amount)
-    milestone_amount = _milestone_amount(so_item, portion)
+    stock_line = milestone_quantity.is_a_stock_item(so_item.get("item_code"))
+    line = _milestone_line(so_item, portion)
+    milestone_amount = line["amount"]
 
     lines = [
         _("Milestone: {0} ({1}%)").format(row.payment_term, _flt(portion)),
         _("Contract: {0} @ {1} = {2}").format(
             _flt(so_item.qty), _flt(so_item.rate), _flt(contract_amount)
         ),
-        _("This milestone: {0} × {1} × {2}% = {3}").format(
-            _flt(so_item.qty), _flt(so_item.rate), _flt(portion), _flt(milestone_amount)
-        ),
     ]
+
+    if stock_line:
+        # the portion is part of the quantity of a line of goods, so it is
+        # not written a second time into the derivation of the line
+        lines.append(
+            _("This milestone: {0} × {1} = {2}").format(
+                _flt(line["qty"]), _flt(line["rate"]), _flt(milestone_amount)
+            )
+        )
+    else:
+        lines.append(
+            _("This milestone: {0} × {1} × {2}% = {3}").format(
+                _flt(so_item.qty), _flt(so_item.rate), _flt(portion), _flt(milestone_amount)
+            )
+        )
+
     if so_item.description:
         lines.append(so_item.description)
 

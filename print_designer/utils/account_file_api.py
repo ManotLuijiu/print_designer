@@ -6,11 +6,13 @@ shared file system or file synchronization. Automatically generates JSON files
 during install/migrate for external system consumption.
 """
 
-import os
 import json
-import frappe
-from frappe.utils import now_datetime, get_site_path
+import os
 from pathlib import Path
+from typing import Any, cast
+
+import frappe
+from frappe.utils import get_site_path, now_datetime
 
 
 def generate_account_files_for_external_access():
@@ -19,7 +21,10 @@ def generate_account_files_for_external_access():
     Creates multiple formats in accessible locations
     """
     try:
-        from print_designer.utils.account_glossary import ACCOUNT_GLOSSARY, ACCOUNT_GLOSSARY_METADATA
+        from print_designer.utils.account_glossary import (
+            ACCOUNT_GLOSSARY,
+            ACCOUNT_GLOSSARY_METADATA,
+        )
 
         print("🔄 Generating Account Thai translation files for external access...")
 
@@ -35,11 +40,11 @@ def generate_account_files_for_external_access():
             "version": "1.0",
             "generated_at": now_datetime().isoformat(),
             "total_translations": len(ACCOUNT_GLOSSARY),
-            "mapping": ACCOUNT_GLOSSARY
+            "mapping": ACCOUNT_GLOSSARY,
         }
 
         simple_file = os.path.join(output_dir, "account_mapping.json")
-        with open(simple_file, 'w', encoding='utf-8') as f:
+        with open(simple_file, "w", encoding="utf-8") as f:
             json.dump(simple_mapping, f, ensure_ascii=False, indent=2)
 
         # 2. Generate reverse mapping (Thai to English)
@@ -47,17 +52,17 @@ def generate_account_files_for_external_access():
             "version": "1.0",
             "generated_at": now_datetime().isoformat(),
             "total_translations": len(ACCOUNT_GLOSSARY),
-            "mapping": {thai: english for english, thai in ACCOUNT_GLOSSARY.items()}
+            "mapping": {thai: english for english, thai in ACCOUNT_GLOSSARY.items()},
         }
 
         reverse_file = os.path.join(output_dir, "reverse_account_mapping.json")
-        with open(reverse_file, 'w', encoding='utf-8') as f:
+        with open(reverse_file, "w", encoding="utf-8") as f:
             json.dump(reverse_mapping, f, ensure_ascii=False, indent=2)
 
         # 3. Generate database-synchronized file with current account data
         database_mapping = generate_database_mapping()
         db_file = os.path.join(output_dir, "current_accounts.json")
-        with open(db_file, 'w', encoding='utf-8') as f:
+        with open(db_file, "w", encoding="utf-8") as f:
             json.dump(database_mapping, f, ensure_ascii=False, indent=2)
 
         # 4. Generate metadata file
@@ -68,43 +73,43 @@ def generate_account_files_for_external_access():
                 "account_mapping.json",
                 "reverse_account_mapping.json",
                 "current_accounts.json",
-                "metadata.json"
+                "metadata.json",
             ],
             "access_urls": {
-                "account_mapping": f"/files/account_translations/account_mapping.json",
-                "reverse_mapping": f"/files/account_translations/reverse_account_mapping.json",
-                "current_accounts": f"/files/account_translations/current_accounts.json",
-                "metadata": f"/files/account_translations/metadata.json"
+                "account_mapping": "/files/account_translations/account_mapping.json",
+                "reverse_mapping": "/files/account_translations/reverse_account_mapping.json",
+                "current_accounts": "/files/account_translations/current_accounts.json",
+                "metadata": "/files/account_translations/metadata.json",
             },
             "usage_examples": {
                 "direct_url": "https://your-domain.com/files/account_translations/account_mapping.json",
-                "local_file": f"{output_dir}/account_mapping.json"
-            }
+                "local_file": f"{output_dir}/account_mapping.json",
+            },
         }
 
         metadata_file = os.path.join(output_dir, "metadata.json")
-        with open(metadata_file, 'w', encoding='utf-8') as f:
+        with open(metadata_file, "w", encoding="utf-8") as f:
             json.dump(metadata, f, ensure_ascii=False, indent=2)
 
         # 5. Generate README file for external developers
         readme_content = generate_readme_content()
         readme_file = os.path.join(output_dir, "README.md")
-        with open(readme_file, 'w', encoding='utf-8') as f:
+        with open(readme_file, "w", encoding="utf-8") as f:
             f.write(readme_content)
 
         print(f"✅ Generated 5 files in: {output_dir}")
         print(f"   📁 account_mapping.json ({len(ACCOUNT_GLOSSARY)} translations)")
-        print(f"   📁 reverse_account_mapping.json (Thai → English)")
-        print(f"   📁 current_accounts.json (Database synchronized)")
-        print(f"   📁 metadata.json (File information)")
-        print(f"   📁 README.md (Usage documentation)")
+        print("   📁 reverse_account_mapping.json (Thai → English)")
+        print("   📁 current_accounts.json (Database synchronized)")
+        print("   📁 metadata.json (File information)")
+        print("   📁 README.md (Usage documentation)")
 
         return {
             "success": True,
             "output_directory": output_dir,
             "files_generated": 5,
             "translations_count": len(ACCOUNT_GLOSSARY),
-            "access_urls": metadata["access_urls"]
+            "access_urls": metadata["access_urls"],
         }
 
     except Exception as e:
@@ -118,10 +123,11 @@ def generate_database_mapping():
     """Generate mapping with current database account data"""
     try:
         # Get current accounts from database
-        accounts = frappe.get_all("Account",
+        accounts = frappe.get_all(
+            "Account",
             fields=["name", "account_name", "account_name_th", "account_type", "company"],
             filters={"account_name_th": ["!=", ""]},
-            order_by="account_name"
+            order_by="account_name",
         )
 
         database_data = {
@@ -129,22 +135,23 @@ def generate_database_mapping():
             "generated_at": now_datetime().isoformat(),
             "source": "database",
             "total_accounts": len(accounts),
-            "accounts": []
+            "accounts": [],
         }
 
         for account in accounts:
-            database_data["accounts"].append({
-                "id": account.name,
-                "english_name": account.account_name,
-                "thai_name": account.account_name_th,
-                "account_type": account.account_type,
-                "company": account.company
-            })
+            database_data["accounts"].append(
+                {
+                    "id": account.name,
+                    "english_name": account.account_name,
+                    "thai_name": account.account_name_th,
+                    "account_type": account.account_type,
+                    "company": account.company,
+                }
+            )
 
         # Also include simple mapping for quick lookup
         database_data["simple_mapping"] = {
-            account.account_name: account.account_name_th
-            for account in accounts
+            account.account_name: account.account_name_th for account in accounts
         }
 
         return database_data
@@ -153,13 +160,14 @@ def generate_database_mapping():
         print(f"⚠️ Could not generate database mapping: {str(e)}")
         # Fallback to glossary file
         from print_designer.utils.account_glossary import ACCOUNT_GLOSSARY
+
         return {
             "version": "1.0",
             "generated_at": now_datetime().isoformat(),
             "source": "glossary_fallback",
             "total_accounts": len(ACCOUNT_GLOSSARY),
             "simple_mapping": ACCOUNT_GLOSSARY,
-            "note": "Database access failed, using static glossary"
+            "note": "Database access failed, using static glossary",
         }
 
 
@@ -322,34 +330,38 @@ def get_file_access_info():
         if not os.path.exists(output_dir):
             return {
                 "status": "not_generated",
-                "message": "Translation files have not been generated yet"
+                "message": "Translation files have not been generated yet",
             }
 
         files_info = []
-        for filename in ["account_mapping.json", "reverse_account_mapping.json",
-                        "current_accounts.json", "metadata.json", "README.md"]:
+        for filename in [
+            "account_mapping.json",
+            "reverse_account_mapping.json",
+            "current_accounts.json",
+            "metadata.json",
+            "README.md",
+        ]:
             filepath = os.path.join(output_dir, filename)
             if os.path.exists(filepath):
                 stat = os.stat(filepath)
-                files_info.append({
-                    "name": filename,
-                    "size": stat.st_size,
-                    "modified": stat.st_mtime,
-                    "url": f"/files/account_translations/{filename}"
-                })
+                files_info.append(
+                    {
+                        "name": filename,
+                        "size": stat.st_size,
+                        "modified": stat.st_mtime,
+                        "url": f"/files/account_translations/{filename}",
+                    }
+                )
 
         return {
             "status": "available",
             "directory": output_dir,
             "files": files_info,
-            "total_files": len(files_info)
+            "total_files": len(files_info),
         }
 
     except Exception as e:
-        return {
-            "status": "error",
-            "error": str(e)
-        }
+        return {"status": "error", "error": str(e)}
 
 
 # CLI-friendly functions for bench console access
@@ -360,11 +372,11 @@ def generate_files():
 
 def check_files():
     """Check file status from bench console"""
-    info = get_file_access_info()
+    info = cast("Any", get_file_access_info())
     print(f"📊 File Status: {info['status']}")
-    if info['status'] == 'available':
+    if info["status"] == "available":
         print(f"📁 Directory: {info['directory']}")
         print(f"📄 Files: {info['total_files']}")
-        for file_info in info['files']:
+        for file_info in info["files"]:
             print(f"   • {file_info['name']} ({file_info['size']} bytes)")
     return info

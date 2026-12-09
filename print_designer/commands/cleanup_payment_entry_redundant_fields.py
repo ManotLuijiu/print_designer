@@ -11,7 +11,6 @@ Run with: bench execute print_designer.commands.cleanup_payment_entry_redundant_
 """
 
 import frappe
-from frappe import _
 
 
 def execute():
@@ -30,7 +29,7 @@ def execute():
     for field in redundant_fields:
         if frappe.db.exists("Custom Field", {"dt": "Payment Entry", "fieldname": field}):
             try:
-                frappe.delete_doc("Custom Field", f"Payment Entry-{field}", force=1)
+                frappe.delete_doc("Custom Field", f"Payment Entry-{field}", force=True)
                 print(f"   ✅ Removed field: {field}")
                 removed_count += 1
             except Exception as e:
@@ -51,7 +50,7 @@ def execute():
     return {
         "success": True,
         "removed_fields": removed_count,
-        "message": f"Removed {removed_count} redundant fields from Payment Entry"
+        "message": f"Removed {removed_count} redundant fields from Payment Entry",
     }
 
 

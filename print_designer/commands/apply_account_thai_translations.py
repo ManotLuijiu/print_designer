@@ -5,8 +5,9 @@ Simple utility to populate account_name_th field with translations from account_
 This is a direct approach for static Account data that doesn't change frequently.
 """
 
+from typing import Any, cast
+
 import frappe
-from frappe import _
 
 
 def execute():
@@ -29,9 +30,10 @@ def apply_account_thai_translations(company=None, force_update=False):
             filters["company"] = company
 
         # Get all accounts
-        accounts = frappe.get_all("Account",
+        accounts = frappe.get_all(
+            "Account",
             filters=filters,
-            fields=["name", "account_name", "account_name_th", "company"]
+            fields=["name", "account_name", "account_name_th", "company"],
         )
 
         print(f"📊 Found {len(accounts)} accounts to process")
@@ -44,7 +46,7 @@ def apply_account_thai_translations(company=None, force_update=False):
             "updated": 0,
             "already_translated": 0,
             "no_translation_found": 0,
-            "errors": 0
+            "errors": 0,
         }
 
         # Process each account
@@ -65,10 +67,11 @@ def apply_account_thai_translations(company=None, force_update=False):
                     continue
 
                 # Update the field
-                frappe.db.set_value("Account", account.name, {
-                    "account_name_th": thai_translation,
-                    "auto_translate_thai": 1
-                })
+                frappe.db.set_value(
+                    "Account",
+                    account.name,
+                    cast("Any", {"account_name_th": thai_translation, "auto_translate_thai": 1}),
+                )
 
                 print(f"✅ TRANSLATED: {account.account_name} → {thai_translation}")
                 stats["updated"] += 1
@@ -79,12 +82,12 @@ def apply_account_thai_translations(company=None, force_update=False):
 
         # Commit changes
         frappe.db.commit()
-        print(f"💾 Database changes committed successfully")
+        print("💾 Database changes committed successfully")
 
         # Print detailed summary
-        print("\n" + "="*70)
+        print("\n" + "=" * 70)
         print("📈 ACCOUNT THAI TRANSLATION SUMMARY")
-        print("="*70)
+        print("=" * 70)
         print(f"📊 Total accounts processed: {stats['processed']}")
         print(f"✅ Successfully translated: {stats['updated']} accounts")
         print(f"⏭️  Already had translations: {stats['already_translated']}")
@@ -93,24 +96,32 @@ def apply_account_thai_translations(company=None, force_update=False):
         print("-" * 70)
 
         # Calculate rates
-        success_rate = (stats['updated'] / stats['processed'] * 100) if stats['processed'] > 0 else 0
-        coverage_rate = ((stats['updated'] + stats['already_translated']) / stats['processed'] * 100) if stats['processed'] > 0 else 0
+        success_rate = (
+            (stats["updated"] / stats["processed"] * 100) if stats["processed"] > 0 else 0
+        )
+        coverage_rate = (
+            ((stats["updated"] + stats["already_translated"]) / stats["processed"] * 100)
+            if stats["processed"] > 0
+            else 0
+        )
 
         print(f"📈 New translations rate: {success_rate:.1f}%")
         print(f"🎯 Total coverage rate: {coverage_rate:.1f}%")
 
         # Show actual count of newly translated accounts
-        if stats['updated'] > 0:
-            print(f"🎉 NEW TRANSLATIONS: {stats['updated']} account names now have Thai translations!")
+        if stats["updated"] > 0:
+            print(
+                f"🎉 NEW TRANSLATIONS: {stats['updated']} account names now have Thai translations!"
+            )
         else:
             print("✨ All accounts already had Thai translations - no new updates needed")
 
-        print("="*70)
+        print("=" * 70)
 
         return {
             "success": True,
             "message": f"Successfully updated {stats['updated']} accounts",
-            "stats": stats
+            "stats": stats,
         }
 
     except ImportError:
@@ -150,7 +161,9 @@ def get_translation_stats(company=None):
         auto_translated = frappe.db.count("Account", auto_translated_filters)
 
         # Calculate coverage
-        coverage_percentage = (translated_accounts / total_accounts * 100) if total_accounts > 0 else 0
+        coverage_percentage = (
+            (translated_accounts / total_accounts * 100) if total_accounts > 0 else 0
+        )
 
         # Print results
         print(f"🏢 Company: {company or 'All Companies'}")
@@ -166,7 +179,7 @@ def get_translation_stats(company=None):
             "translated_accounts": translated_accounts,
             "auto_translated": auto_translated,
             "coverage_percentage": round(coverage_percentage, 2),
-            "remaining": total_accounts - translated_accounts
+            "remaining": total_accounts - translated_accounts,
         }
 
     except Exception as e:
@@ -196,11 +209,17 @@ def check_glossary_coverage():
         print("🔍 Checking Glossary Coverage...")
 
         # Get unique account names from database
-        account_names = frappe.db.sql("""
+        account_names = cast(
+            "list[Any]",
+            frappe.db.sql(
+                """
             SELECT DISTINCT account_name
             FROM `tabAccount`
             ORDER BY account_name
-        """, as_list=True)
+        """,
+                as_list=True,
+            ),
+        )
 
         account_names = [name[0] for name in account_names]
 
@@ -213,7 +232,11 @@ def check_glossary_coverage():
             if account_name not in ACCOUNT_GLOSSARY:
                 missing_translations.append(account_name)
 
-        coverage_percentage = ((len(account_names) - len(missing_translations)) / len(account_names) * 100) if account_names else 0
+        coverage_percentage = (
+            ((len(account_names) - len(missing_translations)) / len(account_names) * 100)
+            if account_names
+            else 0
+        )
 
         print(f"📈 Glossary Coverage: {coverage_percentage:.1f}%")
 
@@ -229,7 +252,7 @@ def check_glossary_coverage():
             "total_accounts": len(account_names),
             "glossary_size": len(ACCOUNT_GLOSSARY),
             "coverage_percentage": round(coverage_percentage, 2),
-            "missing_translations": missing_translations
+            "missing_translations": missing_translations,
         }
 
     except Exception as e:

@@ -5,8 +5,9 @@ Old format: /app/delivery-approval/{dn}?token={token}
 New format: /delivery-approval?dn={dn}&token={token}
 """
 
-import frappe
 import re
+
+import frappe
 
 
 def execute():

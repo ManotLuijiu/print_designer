@@ -7,9 +7,11 @@ with all its links, shortcuts, and content.
 Based on workspace_knowledge.md - uses delete + reinsert pattern.
 """
 
-import frappe
 import json
 import os
+from typing import Any, cast
+
+import frappe
 
 
 def sync_billing_workspace():
@@ -22,9 +24,7 @@ def sync_billing_workspace():
 
     # Get the workspace JSON path
     app_path = frappe.get_app_path("print_designer")
-    ws_json_path = os.path.join(
-        app_path, "print_designer", "workspace", "billing", "billing.json"
-    )
+    ws_json_path = os.path.join(app_path, "print_designer", "workspace", "billing", "billing.json")
 
     if not os.path.exists(ws_json_path):
         print(f"   ⚠️  Billing workspace JSON not found at {ws_json_path}")
@@ -58,7 +58,7 @@ def sync_billing_workspace():
 
         # Clear all workspace-related caches
         frappe.clear_cache()
-        frappe.cache().delete_key("workspace_sidebar_items")
+        cast("Any", frappe.cache).delete_key("workspace_sidebar_items")
 
         print(f"   ✅ {workspace_name} workspace synced successfully!")
         print(f"      - Links: {len(ws_data.get('links', []))}")

@@ -7,13 +7,15 @@ Thai e-Tax Format QR codes for B2B document exchange
 
 """
 
-import json
-import frappe
-from frappe import _
-from frappe.utils import now_datetime, getdate, flt
-import qrcode
-from io import BytesIO
 import base64
+import json
+from io import BytesIO
+from typing import Any, cast
+
+import frappe
+import qrcode
+from frappe import _
+from frappe.utils import flt, get_url, getdate, now_datetime
 
 
 def build_invoice_qr_data(doc):
@@ -61,7 +63,7 @@ def build_invoice_qr_data(doc):
         "vat": flt(total_taxes, 2),
         "net": flt(net_total, 2),
         "cur": currency,
-        "v": "1.0"
+        "v": "1.0",
     }
 
     return qr_data
@@ -77,12 +79,12 @@ def generate_sales_invoice_qr(invoice_name):
 
     # Build QR data
     qr_data = build_invoice_qr_data(invoice)
-    qr_json = json.dumps(qr_data, ensure_ascii=False, separators=(',', ':'))
+    qr_json = json.dumps(qr_data, ensure_ascii=False, separators=(",", ":"))
 
     # Generate QR code
     qr = qrcode.QRCode(
         version=1,
-        error_correction=qrcode.constants.ERROR_CORRECT_M,
+        error_correction=cast("Any", qrcode).constants.ERROR_CORRECT_M,
         box_size=10,
         border=2,
     )
@@ -94,11 +96,11 @@ def generate_sales_invoice_qr(invoice_name):
 
     # Convert to base64
     buffer = BytesIO()
-    img.save(buffer, format='PNG')
+    cast("Any", img).save(buffer, format="PNG")
     img_str = base64.b64encode(buffer.getvalue()).decode()
 
     # Build verification URL (optional - can be customized per deployment)
-    site_url = frappe.utils.get_url()
+    site_url = get_url()
     verification_url = f"{site_url}/api/method/print_designer.custom.sales_invoice_qr.verify_invoice?invoice={invoice_name}"
 
     # Build full data URL for Print Designer Image element
@@ -106,11 +108,13 @@ def generate_sales_invoice_qr(invoice_name):
 
     # Save to invoice using db_set for submitted documents
     try:
-        invoice.db_set('custom_invoice_qr_code', img_str, update_modified=False)
-        invoice.db_set('custom_invoice_qr_image', data_url, update_modified=False)  # For Print Designer drag & drop
-        invoice.db_set('custom_invoice_qr_url', verification_url, update_modified=False)
-        invoice.db_set('custom_invoice_qr_generated_on', now_datetime(), update_modified=False)
-        invoice.db_set('custom_invoice_qr_data_version', '1.0', update_modified=False)
+        invoice.db_set("custom_invoice_qr_code", img_str, update_modified=False)
+        invoice.db_set(
+            "custom_invoice_qr_image", data_url, update_modified=False
+        )  # For Print Designer drag & drop
+        invoice.db_set("custom_invoice_qr_url", verification_url, update_modified=False)
+        invoice.db_set("custom_invoice_qr_generated_on", now_datetime(), update_modified=False)
+        invoice.db_set("custom_invoice_qr_data_version", "1.0", update_modified=False)
     except Exception as e:
         frappe.log_error(f"QR Save Error: {invoice_name} - {str(e)}", "Sales Invoice QR Generation")
 
@@ -118,7 +122,7 @@ def generate_sales_invoice_qr(invoice_name):
         "qr_code": img_str,
         "qr_data": qr_data,
         "verification_url": verification_url,
-        "data_url": f"data:image/png;base64,{img_str}"
+        "data_url": f"data:image/png;base64,{img_str}",
     }
 
 
@@ -155,7 +159,7 @@ def get_qr_code_for_print(invoice_name):
         return {
             "qr_code": qr_code,
             "data_url": f"data:image/png;base64,{qr_code}",
-            "verification_url": invoice.get("custom_invoice_qr_url")
+            "verification_url": invoice.get("custom_invoice_qr_url"),
         }
 
     # Generate QR code if not exists and document is submitted
@@ -164,7 +168,7 @@ def get_qr_code_for_print(invoice_name):
         return {
             "qr_code": qr_data["qr_code"],
             "data_url": qr_data["data_url"],
-            "verification_url": qr_data["verification_url"]
+            "verification_url": qr_data["verification_url"],
         }
 
     return None
@@ -196,7 +200,7 @@ def verify_invoice(invoice):
         if not frappe.db.exists("Sales Invoice", invoice):
             return {"valid": False, "error": "Invoice not found"}
 
-        doc = frappe.get_doc("Sales Invoice", invoice)
+        doc = cast("Any", frappe.get_doc("Sales Invoice", invoice))
 
         # Build verification response
         return {
@@ -207,7 +211,7 @@ def verify_invoice(invoice):
             "grand_total": flt(doc.grand_total, 2),
             "currency": doc.currency,
             "status": doc.status,
-            "company": doc.company
+            "company": doc.company,
         }
     except Exception as e:
         return {"valid": False, "error": str(e)}

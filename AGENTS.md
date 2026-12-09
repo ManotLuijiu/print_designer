@@ -33,6 +33,43 @@ then invoke the nextjs-doc skill for documentation.
 - Any Vue, Pinia, build-tool, or lockfile change must include an updated `yarn.lock`, the frontend dependency regression test, `bench build --app print_designer`, target-site cache clearing, and authenticated Playwright verification of `/desk/print-designer/Receipt`.
 - A successful build alone is insufficient. Vue `3.5.12` with inherited Pinia `2.1.7` loaded saved data into Pinia but did not trigger Vue component rerenders, leaving the canvas blank without a runtime exception.
 
+## The alignment guides and the ruler of the designer
+
+Added on 2025-11-25 for the issue `print_designer-bre`. The detail is in
+[the notes of the feature](wiki/designer-alignment-guides-and-rulers-minimax.md).
+
+- The designer had a **grid** (10 mm cell, 50 mm major cell, drawn per page
+  in `AppPages.vue`, switched with `MainStore.isGridVisible` and the key `G`)
+  and an **invisible snapping** (`MainStore.snapPoints` / `snapEdges`, used by
+  interact.js). It had **no ruler** and **no alignment guide**.
+- `AppCanvas.vue` carried a **dead second grid overlay** that waited for
+  `MainStore.showGrid` and `MainStore.snapGridSize`, which do not exist. It
+  never rendered and was removed. Never add a second grid: the grid of the
+  page is the one that is drawn.
+- The **unit is the millimetre**: a millimetre is `96 / 25.4` pixels (96 dpi).
+  The ruler shows a tick every 10 mm and a label every 50 mm, like the grid.
+- The **calculation lives in its own module**,
+  `public/js/print_designer/utils/alignmentGuides.js`. It knows nothing about
+  Vue and nothing about the store, so that it can be proved with node. The
+  composable `composables/AlignmentGuides.js` reads the store and the
+  elements; the component `components/layout/PageGuides.vue` draws the
+  rulers and the lines.
+- **One guide per axis**: the alignment with the smallest distance wins and
+  the first wins on a tie (the order of the edges is left, centre, right).
+  A guide per pair of edges gave a wall of lines for two elements of the
+  same size.
+- The guide is drawn at the **middle of the two edges** that align, with a
+  tolerance of 4 pixels.
+- The guides are only computed for an element that is a **direct child of a
+  page**: the position of an element is relative to its parent, so an
+  element inside a relative container has no position on the page and would
+  give a wrong line.
+- The key `R` is the rectangle tool, so the **ruler has no key binding**; the
+  button of the toolbar switches it. The ruler is a screen tool: it is never
+  printed and never saved in the format.
+- The proof is `print_designer/tests/test_designer_alignment_guides.cjs` (run
+  with node) with the wrapper `print_designer/tests/test_designer_alignment_guides.py`.
+
 ## Table editing: collapse, selection, and column width fixes
 
 Regression investigated on 2026-11-19 in a saved quotation on
@@ -469,12 +506,19 @@ place. Add row and the copy feedback stay available, the legacy
 and the separate Add Milestone toolbar button is gone. Keep this feature in
 Print Designer.
 
-A milestone invoice keeps the Sales Order quantity and unit rate. The
+A milestone invoice keeps the Sales Order unit rate. The
 `pd_custom_invoice_portion` field is the `%` column immediately after Rate.
-The Sales Invoice controller extension and Desk calculator apply
+A service line keeps the Sales Order quantity as well, and the Sales Invoice
+controller extension and Desk calculator apply
 `qty * rate * portion / 100` to the invoice line before taxes and totals.
-For example, 40 × ฿7,500 × 30% bills ฿90,000. The Sales Order's billed amount
-and the ledger use the resulting invoice amounts. The submission guard
+For example, 40 × ฿7,500 × 30% bills ฿90,000. A stock item is the other case:
+a milestone of goods delivers a part of the quantity, so the quantity of the
+line is prorated by the portion (`qty * portion / 100`) and the amount is
+`qty * rate` of that prorated quantity, so the line bills the same value as
+a service line. The rule lives in one place,
+`print_designer/custom/milestone_quantity.py`, and both the generator and
+the submission guard use it. The Sales Order's billed amount and the ledger
+use the resulting invoice amounts. The submission guard
 checks the contract rate for new milestone rows.
 
 The installer adds an internal `pd_custom_milestone_contract_rate_billing`
@@ -514,7 +558,8 @@ was opened before the generation cannot erase the links.
 Regression tests: `print_designer/tests/test_invoice_schedule.py`,
 `print_designer/tests/test_invoice_schedule_flow.py`,
 `print_designer/tests/test_invoice_schedule_generation.py`,
-`print_designer/tests/test_invoice_schedule_buttons.py` and
+`print_designer/tests/test_invoice_schedule_buttons.py`,
+`print_designer/tests/test_milestone_stock_quantity.py` and
 `print_designer/tests/test_milestone_invoice_item_field.py`. The browser
 verification of the buttons is in the
 [milestone UI notes](wiki/sales-order-milestone-ui-e2e-minimax.md).
@@ -1163,6 +1208,51 @@ test has to expect the decision of the invoice and not a reason of its own.
 metadata and no row; its migration needs a separate authorization. Detail in
 [SI-02 notes](wiki/si-services-output-vat-undue-minimax.md).
 
+## The recognition of a partial settlement is truthful
+
+The recognition event is `convert_to_output_vat()` in
+`print_designer/custom/output_vat_undue_tracking.py`. The event is identified
+by the tax invoice number, and the status of the row follows the amount that
+was recognized:
+
+- a recognition smaller than the VAT of the row is a partial one. The row
+  carries the status `Partially Converted` and the balance that is still undue
+  in `remaining_vat_amount`. It never claims a full conversion,
+- a full recognition keeps `Converted to Output VAT` and a remaining balance of
+  zero,
+- a negative amount and an amount above the VAT of the row are refused, and a
+  row without a liability (the status `Not Applicable`) is refused,
+- the same event with the same amount writes nothing, the same event with a
+  corrected amount rewrites the row and keeps the number, and another tax
+  invoice number is refused on a recognized row. The ledger holds one row and
+  one number per invoice, so a second event is not representable,
+- the cancellation of the receipt reaches a partially recognized row:
+  `reverse_service_receipt_vat()` in
+  `print_designer/custom/service_receipt_vat.py` reads the rows whose status is
+  `Converted to Output VAT` **or** `Partially Converted` and restores the
+  pending balance (`recognized_vat_amount` 0, `remaining_vat_amount` the VAT
+  of the row). No second liability is manufactured.
+
+The tests are `print_designer/tests/test_output_vat_undue_tracking.py` and the
+class `TestTheCancellationOfTheReceipt` of
+`print_designer/tests/test_service_receipt_vat.py`.
+
+**A test of the ledger may not read the VAT of the row of the site.** The site
+resolves the VAT of an invoice itself, and the fixture invoice of the demo
+site carries a VAT of zero. A test that needs a known amount writes one into
+the row of the ledger (the helper `_row_with_vat`).
+
+**A test of the app belongs in a case of unittest.** The runner of the app
+(`print_designer/commands/run_tests.py`) collects the cases of unittest only.
+A module of plain pytest functions is collected by nobody: the runner reports
+`Ran 0 tests` for it. Print Designer has no `conftest.py` that opens the site
+of the bench, so pytest alone cannot run a module of the app either.
+
+A second receipt of the same invoice is a second event that the ledger cannot
+hold yet: `Thai Sales VAT` carries a unique index on `sales_invoice`. The
+decision about the identity of a recognition event and the reconciliation of
+the reports belong to the product.
+
 ## SI-03 Task A: the draft VAT previews of a Sales Invoice
 
 Implemented on 2026-11-21 in Print Designer. Task B (the move of the
@@ -1305,6 +1395,42 @@ The details are in
 Tests: `print_designer/tests/test_payment_entry_tax_invoice_validation.py`
 (9 tests). Without the fix the suite reports 1 failure and 1 error.
 
+## The Payment Entry custom fields that hold no data
+
+Audited on 2026-12-03 (tracked as `print_designer-ime`). The root cause of
+the empty fields is **no value, not a fetch bug**: the canonical fields are
+written only in the flows that produce them, and the legacy twins of an
+older layout were never migrated.
+
+Three groups of fields live on a Payment Entry:
+
+- the canonical fields of this app, read and written by the code,
+- the layout fields (`Section Break`, `Column Break`, `Tab Break`), which
+  hold no value and are read by the framework of Frappe,
+- the legacy twins (the fields with the suffix `_details` and the fields
+  without the prefix `pd_custom_`), which no code reads any more and which
+  survive only on the sites that carried the older layout.
+
+Rules:
+
+- **Every data field that the app installs must have a reader in the source
+  of the app.** The installer
+  (`print_designer/commands/install_payment_entry_fields.py`) defines 41
+  fields; the 7 without a reader are all layout fields.
+- **The installer installs no legacy twin.** A new site never receives one.
+- `tbs_balance_payable_words` belongs to the Thai Business Suite. Do not
+  touch it from this app.
+- The legacy twins may only be removed after a backfill onto the canonical
+  field and with the authorization of the site. On
+  `digisoft-erp.bunchee.online` the legacy `pd_custom_vat_treatment_details`
+  holds the VAT treatment of 14 payments that the canonical
+  `pd_custom_vat_treatment` does not hold. That backfill and the removal
+  are tracked in `print_designer-okek`.
+
+Tests: `print_designer/tests/test_payment_entry_custom_field_audit.py`
+(4 tests). The details are in
+`wiki/payment-entry-custom-field-audit-minimax.md`.
+
 ## The Thai Tax Settings controller is ported to Print Designer
 
 Done on 2026-11-22, the first of the relocated tax controllers that is a
@@ -1399,6 +1525,175 @@ rewrite: an earlier scripted attempt mangled seven files and had to be restored
 from HEAD. The rest of the repository debt stays in `print_designer-4hc`; the
 repository wide error count of basedpyright is now 2978, down from 3413.
 Detail in [the cleanup notes](wiki/type-debt-cleanup-wht-retention-minimax.md).
+
+## The type debt of the scripts of harness/test
+
+Done on 2025-12-04 for `print_designer-jy5`. The scripts of `harness/test/` are
+one-off operational scripts and stay **outside** the type scope of the project
+(`pyrightconfig.json` includes `print_designer/**/*.py` only). The debt is
+measured with the checker on the folder itself:
+`basedpyright harness/test/`. It reported 219 diagnostics in 11 files and
+reports **0** now.
+
+The rules of the repair (behaviour identical):
+
+- The rows of `frappe.get_all`, `frappe.db.get_all` and
+  `frappe.db.sql(..., as_dict=True)` are cast at the query site, because they
+  are read with attribute access while the checker sees a plain dict:
+  `cast("list[Any]", ...)` or `cast("Any", ...)`. `typing.cast` is a runtime
+  no-op. The cast of `frappe.db.sql` also removes the `Optional` findings,
+  because the inferred return type of the method includes `None`.
+- A scalar field of a document is read with `doc.get("field")` and written
+  with `doc.set("field", value)`. A **table** field is not equivalent.
+- `frappe.utils.today()` and `frappe.utils.now_datetime()` are imported
+  directly.
+- The imports of retired modules point at the canonical module
+  `print_designer/commands/install_signature_fields.py`. The retired
+  `print_designer.signature_fields` and `print_designer.api.safe_install` exist
+  only as `.backup` files.
+- The import blocks follow the order of ruff isort: the standard library,
+  then the third party `frappe`, then a blank line and the first party
+  `print_designer`.
+
+**The DocType doctype has no `field_order` column since Frappe v16.** The
+order of the fields lives in the `fields` child table, and
+`frappe/model/meta.py` reads it with `getattr(self, "field_order", [])`, which
+tolerates its absence. A script that reads `meta.field_order` raises an
+`AttributeError` at runtime; read `[f.fieldname for f in meta.fields]`.
+
+Only the scripts that only read may be run against a site as a proof. The
+scripts that write (they delete and create custom fields, or change the Print
+Settings) must not be run. Detail in
+[the notes of the chunk](wiki/harness-test-type-debt-minimax.md).
+
+## The type debt of the watermark group
+
+Done on 2025-12-04 for the second group of `print_designer-4hc`. The files of
+the watermark (the override of the print view, the API of the watermark, the
+configuration of the fields, the migration patch and the test module) had 237
+diagnostics and report **0** now. The behaviour of the watermark did not
+change: the preview, the print view and the settings behave as before.
+
+The traps of this area:
+
+- **`frappe.cache` is a variable, not a function.** `frappe/__init__.py`
+  declares `cache: "RedisWrapper" | None = None`, and `RedisWrapper.__call__`
+  returns itself for the backward compatibility with
+  `frappe.cache().method(...)`. So `frappe.cache()` and `frappe.cache` are the
+  same object; the repair uses `cast("Any", frappe.cache)`.
+- **`frappe.parse_json` is declared as `def parse_json(val: str)`** and is
+  therefore typed as a function that returns a `str`, while it returns the
+  parsed value at runtime. Every call that parses a payload is cast, and
+  `parse_watermark_settings_dict` declares `-> dict`.
+- **`frappe.throw` is declared as `-> None`,** so a function that ends with a
+  throw looks like a function that may fall through. The shared helper
+  `print_designer/utils/errors.py::throw_always` is declared `-> NoReturn`.
+- **The core `get_context` takes a single `context` argument,** while the
+  deprecated `get_print_designer_html_for_browser` calls it with six
+  keywords. That call raises a `TypeError` at runtime and the outer handler
+  falls back to the standard rendering; the repair casts the imported
+  function and keeps the call, so the fallback still happens.
+- **`print_language` accepts a falsy language** and does nothing then, so
+  `cast("str", lang or "")` keeps the branch.
+
+The gate of the group is the app runner, because the module
+`print_designer.tests.test_watermark_system` is collected by it:
+`bench --site demo.bunchee.online execute print_designer.commands.run_tests.main --kwargs '{"modules": ["print_designer.tests.test_watermark_system"]}'`.
+It reports 12 tests, 0 failures. Detail in
+[the notes of the chunk](wiki/watermark-type-debt-minimax.md).
+
+## The type debt of the controllers of the DocTypes
+
+Done on 2025-12-04 for the third group of `print_designer-4hc`. The eleven
+controllers of the DocTypes (the approval of a delivery note, the ledger of
+the employee tax, the retention settings of a company, the three forms of
+the tax and the four smaller controllers) had 223 diagnostics and report
+**0** now. `basedpyright print_designer/print_designer/doctype/` reports 0
+errors, 0 warnings, 0 notes. No behaviour of a controller changed.
+
+The rules of this area:
+
+- **A dynamic field of a controller is read with `field_value()`** of
+  `print_designer/custom/document_fields.py` and written with `set()`. A
+  scalar field is not a table, so `set()` writes the same entry of
+  `__dict__` as the assignment of the attribute.
+- **A document that is wholly dynamic is cast at its boundary** with
+  `cast("Any", frappe.get_doc(...))`, and a query row is cast at the query
+  boundary.
+- **A date that comes from `getdate()` is cast** with `cast("date", ...)`,
+  which is a runtime no-op.
+- **The checker infers the attributes that the class assigns.** A field that
+  is only read is a finding, a field that the class also assigns is not.
+
+Two traps of this area:
+
+- **The doctype test stubs of Frappe carry three blank lines** after the
+  import block, which the isort rule of the repository reports as `I001`.
+  Twelve stubs of the folder carried that shape and were repaired.
+- **A bare `except` is not repaired.** `pnd1_form.py` holds two of them, and
+  narrowing them into `except Exception` is a behaviour change, because a
+  bare `except` also catches `KeyboardInterrupt` and `SystemExit`. The two
+  findings stay and are recorded in the notes of the chunk. The same rule
+  applies to the two bare `except` clauses of `watermark_fields.py`.
+
+The stubs of the controllers hold no test method, so the behaviour is proven
+by the modules that use them: the WHT readers (35 tests), the VAT tracking
+and the certificate of the withholding tax (63 tests) and the approval of the
+delivery note (5 tests), all with 0 failures. The whole app runs 1034 tests
+with 0 failures, 0 errors and 6 skipped. Detail in
+[the notes of the chunk](wiki/doctype-controller-type-debt-minimax.md).
+
+## The type debt of the repository is finished
+
+Done on 2026-11-24 for `print_designer-4hc`. The whole repository had 1,846
+BasedPyRight diagnostics in 146 files; the repository reports **0** errors, 0
+warnings and 0 notes now, and the whole app still runs 1034 tests with 0
+failures, 0 errors and 6 skipped.
+
+The campaign was a sequence of small groups, each with its own measurement and
+its own gate: the scripts of `harness/test/`, the watermark group, the
+controllers of the DocTypes, the commands in four groups, the cascade, then the
+folders of `custom/`, `utils/`, `api/`, `patches/`, `debug/` and `setup/`,
+`regional/` and `accounting/`, the nested package, the tests and the root of
+the app.
+
+The rules of the whole campaign:
+
+- **Cast at the boundary.** A query result is cast where it is read.
+  `cast("Any", frappe.db.get_value(..., as_dict=True))`,
+  `cast("list[Any]", frappe.get_all(...))`,
+  `cast("Any", frappe.db.sql(...))`.
+- **Read a dynamic field with `field_value()`** of
+  `print_designer/custom/document_fields.py`, and write a scalar with `set()`.
+  `set()` is **not** the same as the assignment of the attribute for a table
+  field: `Document.set()` resets the table to an empty list and only extends it
+  when the value is truthy (`frappe/model/document.py:2385`).
+- **Never widen a finding with a whole-file suppression.** No
+  `# pyright: ignore` at the top of a file.
+- **Keep the runtime failure of a retired module.** `importlib.import_module`
+  plus `getattr` preserves the `ModuleNotFoundError`; only the harness scripts
+  were repointed to the canonical installer
+  `print_designer/commands/install_signature_fields.py`.
+- **Keep the console output and the exception semantics.** A bare `except` is
+  not narrowed to `except Exception`; the equivalent replacement is
+  `except BaseException`.
+
+The whole diff against the base commit was then reviewed in 24 chunks with an
+AST equivalence harness. The harness proved 149 of the 245 changed files of the
+app to be type-only; the 96 residual files were read by hand. The review found
+one real defect, the no-op self assignment `pe = pe` that a type repair had
+left in `print_designer/custom/payment_entry_creation_hook.py`, and it was
+repaired. The final integration review found a second one: the prose of this
+file and of the summary of the campaign named the deleted tree by its dotted
+module path, and the guard `print_designer/tests/test_no_duplicate_regional_tree.py`
+scans the markdown of the app as well, so the guard failed. The two sentences
+name the tree by its directory now. The deletion of the duplicate tree
+`print_designer/print_designer/regional/` was checked: no hook, no import and
+no patch names that tree as a module path.
+
+Ruff still reports 116 findings, all of them reviewed and kept on purpose. The
+summary of the campaign is in
+[the notes of the campaign](wiki/type-debt-campaign-summary-minimax.md).
 
 ## Type safety of the canonical WHT controllers
 
@@ -1640,12 +1935,15 @@ before it can serve as that register.
   referencing it. A self-reference remains in its definition. Audit other
   sites and the legacy Form 50 Tawi installer before retiring it.
 
-The Payment Entry field installer review found 21 active preview field
-definitions in `install_payment_entry_fields.py` and 26 active compliance
-definitions in `install_payment_entry_thai_fields.py`, with no overlapping
-fieldnames. `install_payment_entry_thai_wht_fields.py` is a draft stub.
-If consolidating the installers, preserve active fieldnames and stored values
-until consumers of similar fields have been reviewed.
+The Payment Entry field installer review found **41** active field
+definitions in `install_payment_entry_fields.py`. The two files
+`install_payment_entry_thai_fields.py` and
+`install_payment_entry_thai_wht_fields.py` are `.backup` files: no code
+imports them and the app does not install them, so their fieldnames are
+history, not contract. The audit of the fields that hold no data is in
+[the audit of the Payment Entry custom fields](wiki/payment-entry-custom-field-audit-minimax.md).
+If consolidating the installers, preserve active fieldnames and stored
+values until consumers of similar fields have been reviewed.
 
 ## Canonical withholding tax certificate mapping
 
@@ -1716,16 +2014,27 @@ from that decision. Both are Print Designer owned.
   without the field of the link has no link to keep, and the certificate is
   then the only record of the withholding.
   `print_designer/tests/test_wht_certificate_creator.py` guards this.
-- **The cancellation of the certificate clears the links and leaves the
+- **The cancellation of the certificate clears the links and moves the
   status.** The controller removes the item of the form of the tax, clears
-  the link of the payment entry in both directions and leaves the status of
-  the certificate as it was written at its creation. The status drifts: the
-  field carries `Draft`, `Issued`, `Submitted to Revenue Dept` and
-  `Cancelled`, and the controller moves it neither on a submit nor on a
-  cancel. Which of them the field shall carry is a decision of the product
-  and is tracked on its own.
-  `print_designer/tests/test_wht_certificate_cancellation.py` holds the
-  behaviour of today.
+  the link of the payment entry in both directions and writes the status
+  `Cancelled`. A cancelled certificate holds no tax any more.
+  The status follows the document: a submitted certificate carries `Issued`
+  and a cancelled one carries `Cancelled`. The field also carries `Draft` and
+  `Submitted to Revenue Dept`; a submit moves a `Draft` to `Issued` and never
+  takes back a state that the site set itself.
+  The drift was a functional gap and not only a cosmetic one: the forms of
+  the tax (`pnd3_form.py`, `pnd53_form.py`, `pnd54_form.py`) and the
+  generator of the certificates read the certificates with the filter
+  `docstatus = 1` and `status = "Issued"`, so a certificate that was created
+  outside the creator of the certificates (the cash purchase path) and
+  submitted with the status `Draft` never reached a form of the tax.
+  The write is a `db_set`, because Frappe writes the row before it runs the
+  post save methods: an assignment alone is lost with the save that
+  submitted or cancelled the certificate.
+  `print_designer/tests/test_wht_certificate_status.py` holds the lifecycle of
+  the status and `print_designer/tests/test_wht_certificate_cancellation.py`
+  holds the cancellation. Detail in
+  [the status notes](wiki/wht-certificate-status-lifecycle-minimax.md).
   The cancellation of the certificate takes part in the transaction of the
   caller and commits nothing of its own. A commit inside `on_cancel()` ended
   the transaction of the caller: it persisted the half finished work of the
@@ -1975,3 +2284,34 @@ Nothing on a live site of a client is written without the word of the client.
   escaped form (`&lt;`) breaks the template with a `TemplateSyntaxError`.
   Slicing never raises and returns an empty string out of range, so the two
   forms are equivalent for a string, a list and an empty input.
+
+## The print view does not depend on the working directory
+
+- The print view of this app is `print_designer/www/printview.html`. It asks
+  for the style of the print bundle with the URL of the site and not with
+  `include_style('print.bundle.css')`.
+- The core helper `include_style` resolves the name of a bundled asset with a
+  lookup in the assets of the site (`frappe.utils.jinja_globals.bundled_asset`),
+  and that lookup reads `assets/assets.json` with a path that is relative to
+  the working directory of the process
+  (`frappe.utils.get_assets_json`). The assets of a bench live in
+  `sites/assets/assets.json`, so they are found only when the process works in
+  the directory of the sites. A console, a test runner or a job that was
+  started somewhere else stops every print of the site with
+  `AttributeError: 'NoneType' object has no attribute 'get'`.
+- The resolver of the app lives in `print_designer/www/printview.py`:
+  `the_sites_path()` finds the directory of the site directories (the
+  absolute `frappe.local.sites_path`, otherwise the `sites` directory of the
+  bench), `the_path_of_the_assets_of_the_site()` finds `assets/assets.json`
+  there, `the_assets_of_the_site()` reads it, and
+  `the_print_bundle_style()` resolves `print.bundle.css` (or its `rtl_`
+  variant) into the URL of the site. `get_context()` hands the URL to the
+  template as `print_bundle_css` and keeps the preload header of the core.
+- Never ask the core for the name of a bundled asset in a template or a
+  script of this app. The core reads the assets of the site with the working
+  directory of the process.
+- The guard is `print_designer/tests/test_printview_working_directory.py`:
+  the relative path of the core finds nothing outside the site directory, the
+  app resolves the same style inside and outside that directory, and the
+  template does not call the core helper any more.
+
