@@ -5,10 +5,99 @@ Creates all Thai tax-related custom fields for Company doctype in the correct or
 This handles the missing WHT fields and adds the new VAT account fields.
 """
 
+import json
 from typing import Any, cast
 
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+from frappe.custom.doctype.property_setter.property_setter import make_property_setter
+
+COMPANY_REGISTRATION_LAYOUT = (
+    "pd_custom_company_register_name",
+    "pd_custom_company_name_en",
+    "registration_details",
+    "pd_custom_company_certificate_column",
+    "pd_custom_company_certificate",
+    "pd_custom_company_certificate_preview",
+)
+COMPANY_CERTIFICATE_FIELDS = COMPANY_REGISTRATION_LAYOUT[3:]
+COMPANY_DOCUMENT_FIELDS = (
+    *COMPANY_CERTIFICATE_FIELDS,
+    "pd_custom_thai_register_docs_section",
+    "pd_custom_company_pk0401",
+    "pd_custom_company_pk0401_preview",
+    "pd_custom_company_boj1",
+    "pd_custom_company_boj1_preview",
+    "pd_custom_company_boj2",
+    "pd_custom_company_boj2_preview",
+    "pd_custom_company_boj_column",
+    "pd_custom_company_boj3",
+    "pd_custom_company_boj3_preview",
+    "pd_custom_company_boj4",
+    "pd_custom_company_boj4_preview",
+    "pd_custom_company_boj5",
+    "pd_custom_company_boj5_preview",
+)
+COMPANY_FIELD_ORDER_FILTERS = {
+    "doc_type": "Company",
+    "doctype_or_field": "DocType",
+    "property": "field_order",
+}
+
+
+def _set_company_registration_field_order():
+    """Order the registration block without changing unrelated Company fields."""
+    meta = frappe.get_meta("Company", cached=False)
+    current_order = [field.fieldname for field in meta.fields]
+    if "registration_info" not in current_order or not set(COMPANY_REGISTRATION_LAYOUT).issubset(
+        current_order
+    ):
+        frappe.throw(
+            "Company registration fields must exist before applying the certificate layout."
+        )
+
+    field_order = [name for name in current_order if name not in COMPANY_REGISTRATION_LAYOUT]
+    index = field_order.index("registration_info") + 1
+    field_order[index:index] = COMPANY_REGISTRATION_LAYOUT
+
+    setter = frappe.db.get_value("Property Setter", COMPANY_FIELD_ORDER_FILTERS, ["name", "value"])
+    value = json.dumps(field_order)
+    if setter:
+        name, previous_value = setter
+        if json.loads(previous_value or "[]") != field_order:
+            frappe.db.set_value("Property Setter", name, "value", value)
+    else:
+        make_property_setter(
+            doctype="Company",
+            fieldname=None,
+            property="field_order",
+            value=value,
+            property_type="Text",
+            for_doctype=True,
+        )
+    frappe.clear_cache(doctype="Company")
+
+
+def remove_company_certificate_fields():
+    """Remove Company document fields while retaining other layout choices."""
+    setter = frappe.db.get_value("Property Setter", COMPANY_FIELD_ORDER_FILTERS, ["name", "value"])
+    if setter:
+        name, value = setter
+        order = json.loads(value or "[]")
+        field_order = [field for field in order if field not in COMPANY_DOCUMENT_FIELDS]
+        left = list(COMPANY_REGISTRATION_LAYOUT[:3])
+        if left[0] in field_order:
+            start = field_order.index(left[0])
+            if field_order[start : start + len(left)] == left:
+                field_order[start : start + len(left)] = [left[2], *left[:2]]
+        if field_order != order:
+            frappe.db.set_value("Property Setter", name, "value", json.dumps(field_order))
+
+    for fieldname in COMPANY_DOCUMENT_FIELDS:
+        name = frappe.db.exists("Custom Field", {"dt": "Company", "fieldname": fieldname})
+        if name:
+            frappe.delete_doc("Custom Field", name)
+    frappe.clear_cache(doctype="Company")
 
 
 def install_company_thai_tax_fields():
@@ -218,6 +307,97 @@ def install_company_thai_tax_fields():
                 "default": "1",
                 "description": "Need to disable ERPNext's default TDS if using in Thailand",
             },
+            # Thai Registration Documents [พค.0401 บอจ.1 บอจ.2 บอจ.3 บอจ.4 บอจ.5]
+            {
+                "fieldname": "pd_custom_thai_register_docs_section",
+                "fieldtype": "Section Break",
+                "label": "Thai Registration Documents",
+                "insert_after": "pd_custom_disable_erpnext_tds",
+                "collapsible": 1,
+            },
+            {
+                "fieldname": "pd_custom_company_pk0401",
+                "fieldtype": "Attach",
+                "label": "Company PK 0401",
+                "description": "PK 0401 (PDF or JPEG)",
+                "insert_after": "pd_custom_thai_register_docs_section",
+            },
+            {
+                "fieldname": "pd_custom_company_pk0401_preview",
+                "fieldtype": "HTML",
+                "label": "Company PK 0401 Preview",
+                "insert_after": "pd_custom_company_pk0401",
+            },
+            {
+                "fieldname": "pd_custom_company_boj1",
+                "fieldtype": "Attach",
+                "label": "Company BOJ 1",
+                "description": "BOJ 1 (PDF or JPEG)",
+                "insert_after": "pd_custom_company_pk0401_preview",
+            },
+            {
+                "fieldname": "pd_custom_company_boj1_preview",
+                "fieldtype": "HTML",
+                "label": "Company BOJ 1 Preview",
+                "insert_after": "pd_custom_company_boj1",
+            },
+            {
+                "fieldname": "pd_custom_company_boj2",
+                "fieldtype": "Attach",
+                "label": "Company BOJ 2",
+                "description": "BOJ 2 (PDF or JPEG)",
+                "insert_after": "pd_custom_company_boj1_preview",
+            },
+            {
+                "fieldname": "pd_custom_company_boj2_preview",
+                "fieldtype": "HTML",
+                "label": "Company BOJ 2 Preview",
+                "insert_after": "pd_custom_company_boj2",
+            },
+            {
+                "fieldname": "pd_custom_company_boj_column",
+                "fieldtype": "Column Break",
+                "insert_after": "pd_custom_company_boj2_preview",
+            },
+            {
+                "fieldname": "pd_custom_company_boj3",
+                "fieldtype": "Attach",
+                "label": "Company BOJ 3",
+                "description": "BOJ 3 (PDF or JPEG)",
+                "insert_after": "pd_custom_company_boj_column",
+            },
+            {
+                "fieldname": "pd_custom_company_boj3_preview",
+                "fieldtype": "HTML",
+                "label": "Company BOJ 3 Preview",
+                "insert_after": "pd_custom_company_boj3",
+            },
+            {
+                "fieldname": "pd_custom_company_boj4",
+                "fieldtype": "Attach",
+                "label": "Company BOJ 4",
+                "description": "BOJ 4 (PDF or JPEG)",
+                "insert_after": "pd_custom_company_boj3_preview",
+            },
+            {
+                "fieldname": "pd_custom_company_boj4_preview",
+                "fieldtype": "HTML",
+                "label": "Company BOJ 4 Preview",
+                "insert_after": "pd_custom_company_boj4",
+            },
+            {
+                "fieldname": "pd_custom_company_boj5",
+                "fieldtype": "Attach",
+                "label": "Company BOJ 5",
+                "description": "BOJ 5 (PDF or JPEG)",
+                "insert_after": "pd_custom_company_boj4_preview",
+            },
+            {
+                "fieldname": "pd_custom_company_boj5_preview",
+                "fieldtype": "HTML",
+                "label": "Company BOJ 5 Preview",
+                "insert_after": "pd_custom_company_boj5",
+            },
             # Thai Register Name
             {
                 "fieldname": "pd_custom_company_register_name",
@@ -230,6 +410,24 @@ def install_company_thai_tax_fields():
                 "fieldtype": "Data",
                 "label": "Register Name (EN)",
                 "insert_after": "pd_custom_company_register_name",
+            },
+            {
+                "fieldname": "pd_custom_company_certificate_column",
+                "fieldtype": "Column Break",
+                "insert_after": "pd_custom_company_name_en",
+            },
+            {
+                "fieldname": "pd_custom_company_certificate",
+                "fieldtype": "Attach",
+                "label": "Company Certificate",
+                "description": "หนังสือรับรองบริษัท (PDF or JPEG)",
+                "insert_after": "pd_custom_company_certificate_column",
+            },
+            {
+                "fieldname": "pd_custom_company_certificate_preview",
+                "fieldtype": "HTML",
+                "label": "Company Certificate Preview",
+                "insert_after": "pd_custom_company_certificate",
             },
         ]
     }
@@ -267,6 +465,7 @@ def install_company_thai_tax_fields():
 
         # Fix idx conflicts by positioning fields after all DocFields
         _fix_field_positioning()
+        _set_company_registration_field_order()
 
         frappe.db.commit()
         print("✅ Company Thai tax fields installation completed!")
@@ -286,11 +485,9 @@ def _fix_field_positioning():
     max_docfield_idx = (
         cast(
             "Any",
-            frappe.db.sql(
-                """
+            frappe.db.sql("""
         SELECT MAX(idx) as max_idx FROM `tabDocField` WHERE parent = 'Company'
-    """
-            ),
+    """),
         )[0][0]
         or 0
     )
@@ -357,7 +554,9 @@ def _setup_default_accounts():  # Commented out - Chart of Accounts is dynamic p
             if not frappe.db.get_value("Company", company.name, "default_wht_account"):
                 wht_account = _find_or_suggest_wht_account(company)
                 if wht_account:
-                    frappe.db.set_value("Company", company.name, "default_wht_account", wht_account)
+                    frappe.db.set_value(
+                        "Company", company.name, "default_wht_account", wht_account
+                    )
                     print(f"   ✓ Set default WHT account: {wht_account}")
 
             # Setup VAT accounts if not already set
@@ -504,6 +703,7 @@ def remove_company_thai_tax_fields():
     ]
 
     try:
+        remove_company_certificate_fields()
         removed_count = 0
         for field_name in fields_to_remove:
             try:
@@ -565,6 +765,7 @@ def check_company_thai_tax_fields():
         # Company Register Name Fields
         "pd_custom_company_register_name",
         "pd_custom_company_name_en",
+        *COMPANY_DOCUMENT_FIELDS,
     ]
 
     all_fields_exist = True

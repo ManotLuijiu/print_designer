@@ -343,3 +343,107 @@ $(document).ready(function () {
 });
 
 console.log("✅ DEBUG: Company Thai Accounts script loaded successfully");
+
+const company_document_attachments = [
+	"pd_custom_company_certificate",
+	"pd_custom_company_pk0401",
+	"pd_custom_company_boj1",
+	"pd_custom_company_boj2",
+	"pd_custom_company_boj3",
+	"pd_custom_company_boj4",
+	"pd_custom_company_boj5",
+];
+
+frappe.ui.form.on("Company", {
+	refresh(frm) {
+		for (const fieldname of company_document_attachments) {
+			refresh_company_document_preview(frm, fieldname);
+		}
+	},
+});
+
+for (const fieldname of company_document_attachments) {
+	frappe.ui.form.on("Company", fieldname, (frm) => refresh_company_document_preview(frm, fieldname));
+}
+
+function refresh_company_document_preview(frm, fieldname) {
+	const attachment = frm.fields_dict[fieldname];
+	const preview = frm.fields_dict[`${fieldname}_preview`]?.$wrapper;
+	if (!attachment || !preview?.length) {
+		return;
+	}
+
+	attachment.df.options = {
+		...attachment.df.options,
+		make_attachments_public: 0,
+		restrictions: {
+			...attachment.df.options?.restrictions,
+			allowed_file_types: [".pdf", ".jpg", ".jpeg"],
+		},
+	};
+
+	const value = frm.doc[fieldname] || "";
+	const actions = attachment.$value?.find('[data-action="clear_attachment"]').parent();
+	actions?.find(".pd-company-certificate-replace").remove();
+	if (value && actions?.length && attachment.get_status() === "Write") {
+		$("<button>", { type: "button", class: "btn btn-default btn-xs pd-company-certificate-replace" })
+			.text(__("Replace"))
+			.on("click", () => attachment.on_attach_click())
+			.prependTo(actions);
+	}
+
+	const preview_key = JSON.stringify([frm.docname, value]);
+	if (preview.data("pd-certificate-preview") === preview_key) {
+		return;
+	}
+	preview.empty().data("pd-certificate-preview", preview_key);
+	if (!value) {
+		preview.text(__("Attach a PDF or JPEG to preview it here."));
+		return;
+	}
+
+	let url;
+	try {
+		url = new URL(value, window.location.origin);
+	} catch {
+		preview.text(__("This attachment cannot be previewed."));
+		return;
+	}
+
+	const is_pdf = /\.pdf$/i.test(url.pathname);
+	const is_jpeg = /\.jpe?g$/i.test(url.pathname);
+	if (
+		url.origin !== window.location.origin ||
+		!/^\/(?:private\/)?files\//.test(url.pathname) ||
+		(!is_pdf && !is_jpeg)
+	) {
+		preview.text(__("Choose an uploaded PDF or JPEG to preview it here."));
+		return;
+	}
+
+	const label = __(attachment.df.label);
+	const title = __("{0} Preview", [label]);
+	$("<div>", { class: "text-muted small mb-2" })
+		.text(title)
+		.appendTo(preview);
+
+	if (is_pdf) {
+		$("<iframe>", {
+			src: url.href,
+			title,
+			width: "100%",
+			height: 420,
+			class: "border rounded",
+		}).appendTo(preview);
+	} else {
+		$("<img>", {
+			src: url.href,
+			alt: label,
+			class: "img-fluid border rounded",
+		})
+			.one("error", function () {
+				$(this).replaceWith($("<p>").text(__("This attachment could not be loaded.")));
+			})
+			.appendTo(preview);
+	}
+}

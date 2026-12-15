@@ -683,6 +683,7 @@ before_uninstall = [
     "print_designer.setup.install_tax_withholding_category_data.cleanup_tax_deduction_basis_descriptions",  # Remove tax_deduction_basis description Property Setter
     # Address field label overrides removal (mirror of install)
     "print_designer.commands.install_address_fields.remove_address_fields",
+    "print_designer.commands.install_company_thai_tax_fields.remove_company_certificate_fields",
     "print_designer.overrides.tax_charge_type.remove",  # Remove 'Thai Tax Compliance' from charge_type options
     "print_designer.commands.install_print_settings_fields.uninstall_print_settings_fields",  # Remove page number fields
 ]
